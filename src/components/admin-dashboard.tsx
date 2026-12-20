@@ -158,7 +158,6 @@ function StatCard({
   value,
   helper,
   icon,
-  tone,
 }: {
   label: string;
   value: ReactNode;
@@ -168,22 +167,20 @@ function StatCard({
 }) {
   return (
     <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-foreground">
-            {value}
-          </p>
-        </div>
+      <div className="flex min-w-0 items-center gap-2">
         <span
-          className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tone}`}
+          className="flex size-4 shrink-0 items-center justify-center text-muted-foreground"
           aria-hidden="true"
         >
           {icon}
         </span>
+        <p className="min-w-0 text-xs uppercase tracking-wide text-muted-foreground">
+          {label}
+        </p>
       </div>
+      <p className="mt-2 text-3xl font-semibold tabular-nums text-foreground">
+        {value}
+      </p>
       <p className="mt-1 text-xs text-muted-foreground">{helper}</p>
     </Card>
   );
@@ -525,7 +522,7 @@ export default function AdminDashboard({
                 {activeClocks.map((entry) => (
                   <li
                     key={entry.id}
-                    className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                    className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <span
                       className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-700"
@@ -534,10 +531,10 @@ export default function AdminDashboard({
                       {initials(entry.employee)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-foreground">
+                      <p className="min-w-0 [overflow-wrap:anywhere] font-medium text-foreground">
                         {entry.employee}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">
+                      <p className="min-w-0 [overflow-wrap:anywhere] text-xs text-muted-foreground">
                         {entry.site || "Unassigned"} since{" "}
                         {formatClockTime(entry.clockIn)}
                       </p>
@@ -580,19 +577,19 @@ export default function AdminDashboard({
                     weeklyMax > 0 ? (row.hours / weeklyMax) * 100 : 0;
                   const over = row.hours > 40;
                   return (
-                    <div key={row.name}>
-                      <div className="mb-1.5 flex items-center gap-2">
+                    <div key={row.name} className="min-w-0">
+                      <div className="mb-1.5 flex min-w-0 items-center gap-2">
                         <span
                           className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600"
                           aria-hidden="true"
                         >
                           {initials(row.name)}
                         </span>
-                        <span className="truncate font-medium text-foreground">
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-medium text-foreground">
                           {row.name}
                         </span>
                         {over && (
-                          <Badge className="border-amber-200 bg-amber-50 text-amber-700">
+                          <Badge className="shrink-0 border-amber-200 bg-amber-50 text-amber-700">
                             Over 40h
                           </Badge>
                         )}
@@ -705,7 +702,7 @@ export default function AdminDashboard({
                 <TableBody>
                   {metrics.siteBreakdown.map((row) => (
                     <TableRow key={row.site}>
-                      <TableCell className="max-w-[12rem] truncate font-medium">
+                      <TableCell className="max-w-[12rem] min-w-0 whitespace-normal [overflow-wrap:anywhere] font-medium">
                         {row.site}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
@@ -774,10 +771,10 @@ export default function AdminDashboard({
                           {event.kind === "in" ? "Signed in" : "Signed out"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-w-[9rem] truncate font-medium">
+                      <TableCell className="max-w-[9rem] min-w-0 whitespace-normal [overflow-wrap:anywhere] font-medium">
                         {event.employee}
                       </TableCell>
-                      <TableCell className="max-w-[9rem] truncate text-muted-foreground">
+                      <TableCell className="max-w-[9rem] min-w-0 whitespace-normal [overflow-wrap:anywhere] text-muted-foreground">
                         {event.site}
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground">
@@ -819,14 +816,14 @@ export default function AdminDashboard({
                   ) : (
                     <ul className="space-y-2">
                       {crewNames.active.map((name) => (
-                        <li key={name} className="flex items-center gap-2">
+                        <li key={name} className="flex min-w-0 items-center gap-2">
                           <span
                             className="flex size-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-[10px] font-semibold text-red-700"
                             aria-hidden="true"
                           >
                             {initials(name)}
                           </span>
-                          <span className="truncate font-medium text-foreground">
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-medium text-foreground">
                             {name}
                           </span>
                         </li>
@@ -848,14 +845,14 @@ export default function AdminDashboard({
                   ) : (
                     <ul className="space-y-2">
                       {crewNames.inactive.map((name) => (
-                        <li key={name} className="flex items-center gap-2">
+                        <li key={name} className="flex min-w-0 items-center gap-2">
                           <span
                             className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground"
                             aria-hidden="true"
                           >
                             {initials(name)}
                           </span>
-                          <span className="truncate font-medium text-muted-foreground">
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-medium text-muted-foreground">
                             {name}
                           </span>
                         </li>

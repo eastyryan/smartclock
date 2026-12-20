@@ -186,36 +186,36 @@ async function uploadToGoogleDrive(files: any[], siteName: string, employeeName:
 }
 
 const S = {
-  card: { background: "#fff", borderRadius: 16, border: "1px solid #e4e4e7", padding: 20, boxShadow: "0 1px 2px rgba(24,24,27,0.04), 0 1px 1px rgba(24,24,27,0.02)" } as React.CSSProperties,
-  input: { width: "100%", minHeight: 48, padding: "12px 14px", background: "#fff", border: "1px solid #d4d4d8", borderRadius: 12, color: "#18181b", fontSize: 16, outline: "none", boxSizing: "border-box" as const },
-  label: { display: "block", fontSize: 13, color: "#52525b", marginBottom: 6, fontWeight: 600 } as React.CSSProperties,
+  card: { background: "var(--surface-panel)", borderRadius: 14, border: "1px solid var(--border-subtle)", padding: 20, boxShadow: "0 1px 2px rgba(20,21,24,0.05), 0 1px 1px rgba(20,21,24,0.03)" } as React.CSSProperties,
+  input: { width: "100%", minHeight: 48, padding: "12px 14px", background: "var(--surface-panel)", border: "1px solid var(--border-strong)", borderRadius: 10, color: "var(--ink-primary)", fontSize: 16, outline: "none", boxSizing: "border-box" as const, fontFamily: "inherit" },
+  label: { display: "block", fontSize: 13, color: "var(--ink-secondary)", marginBottom: 6, fontWeight: 600 } as React.CSSProperties,
 };
 
 function Modal({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   if (!open) return null;
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(24,24,27,0.45)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 999, padding: 16 }} onClick={onClose}>
-      <div style={{ background: "#fff", borderRadius: 16, padding: 28, maxWidth: 460, width: "100%", maxHeight: "80vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+    <div className="dr-modal-backdrop is-open" style={{ zIndex: 999 }} onClick={onClose}>
+      <div className="dr-modal-panel is-open" style={{ padding: 24 }} onClick={(e: React.MouseEvent) => e.stopPropagation()}>
         {children}
       </div>
     </div>
   );
 }
 
-function Input({ label, ...props }: any) {
+function Input({ label, className = "", ...props }: any) {
   return (
     <div style={{ marginBottom: 14 }}>
       {label && <label style={S.label}>{label}</label>}
-      <input {...props} style={{ ...S.input, ...(props.style || {}) }} />
+      <input {...props} className={`dr-input ${className}`.trim()} style={{ ...(props.style || {}) }} />
     </div>
   );
 }
 
-function Select({ label, options, placeholder, ...props }: any) {
+function Select({ label, options, placeholder, className = "", ...props }: any) {
   return (
     <div style={{ marginBottom: 14 }}>
       {label && <label style={S.label}>{label}</label>}
-      <select {...props} style={{ ...S.input, appearance: "none" as const }}>
+      <select {...props} className={`dr-select ${className}`.trim()} style={{ minHeight: 48, fontSize: 16, ...(props.style || {}) }}>
         <option value="">{placeholder || "Select..."}</option>
         {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -223,23 +223,40 @@ function Select({ label, options, placeholder, ...props }: any) {
   );
 }
 
-function Btn({ children, variant = "primary", ...props }: any) {
-  const styles: any = {
-    primary: { background: "#dc2626", color: "#fff", border: "1px solid #dc2626", boxShadow: "0 1px 2px rgba(220,38,38,0.25)" },
-    success: { background: "#16a34a", color: "#fff", border: "1px solid #16a34a", boxShadow: "0 1px 2px rgba(22,163,74,0.25)" },
-    outline: { background: "#fff", color: "#3f3f46", border: "1px solid #d4d4d8" },
-    ghost: { background: "#f4f4f5", color: "#3f3f46", border: "1px solid #f4f4f5" },
+function Btn({ children, variant = "primary", className = "", ...props }: any) {
+  const variantClass: Record<string, string> = {
+    primary: "dr-btn-primary",
+    success: "dr-btn-success",
+    outline: "dr-btn-outline",
+    ghost: "dr-btn-ghost",
   };
   return (
-    <button {...props} style={{ minHeight: 48, padding: "12px 22px", borderRadius: 12, fontSize: 15, fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, transition: "all 0.15s", opacity: props.disabled ? 0.5 : 1, ...(styles[variant] || styles.primary), ...(props.style || {}) }}>
+    <button {...props} className={`dr-btn ${variantClass[variant] || variantClass.primary} ${className}`.trim()} style={{ opacity: props.disabled ? 0.5 : 1, ...(props.style || {}) }}>
       {children}
     </button>
   );
 }
 
-function Badge({ children, color = "#dc2626" }: { children: React.ReactNode; color?: string }) {
+function badgeTone(color?: string) {
+  switch (color) {
+    case "var(--status-warn)":
+      return { bg: "var(--status-warn-bg)", fg: "var(--status-warn)", border: "var(--status-warn-border)" };
+    case "var(--status-ok)":
+      return { bg: "var(--status-ok-bg)", fg: "var(--status-ok)", border: "var(--status-ok-border)" };
+    case "var(--brand-primary)":
+      return { bg: "var(--brand-tint)", fg: "var(--brand-primary)", border: "var(--brand-border)" };
+    case "#7c3aed":
+      return { bg: "#F5F3FF", fg: "#6D28D9", border: "#DDD6FE" };
+    case "var(--ink-muted)":
+    default:
+      return { bg: "var(--surface-subtle)", fg: "var(--ink-muted)", border: "var(--border-subtle)" };
+  }
+}
+
+function Badge({ children, color = "var(--brand-primary)" }: { children: React.ReactNode; color?: string }) {
+  const tone = badgeTone(color);
   return (
-    <span style={{ display: "inline-block", padding: "3px 10px", borderRadius: 20, background: color + "15", color, fontSize: 11, fontWeight: 700, letterSpacing: 0.5 }}>{children}</span>
+    <span style={{ display: "inline-flex", alignItems: "center", padding: "3px 10px", borderRadius: 20, background: tone.bg, color: tone.fg, border: "1px solid " + tone.border, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" as const, flexShrink: 0 }}>{children}</span>
   );
 }
 
@@ -253,32 +270,15 @@ function PinPad({ value, onChange }: { value: string; onChange: (v: string) => v
     <div>
       <div style={{ display: "flex", justifyContent: "center", gap: 10, marginBottom: 18 }}>
         {[0,1,2,3].map(i => (
-          <div key={i} style={{
-            width: 44, height: 52, borderRadius: 10,
-            background: value[i] ? "#dc2626" : "#f1f5f9",
-            border: "2px solid " + (value[i] ? "#dc2626" : "#d1d5db"),
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: 22, fontWeight: 800, color: value[i] ? "#fff" : "#cbd5e1",
-            transition: "all 0.15s"
-          }}>
+          <div key={i} className="dr-pin-slot" data-filled={!!value[i]} style={{ fontVariantNumeric: "tabular-nums" }}>
             {value[i] ? "•" : ""}
           </div>
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, maxWidth: 300, margin: "0 auto" }}>
         {keys.map((k, i) => (
-          <button key={i} type="button" className={k === "del" ? "pin-del" : undefined} onClick={() => press(k)} disabled={!k} aria-label={k === "del" ? "Delete last digit" : k || undefined}
-            style={{
-              height: 64, width: "100%", padding: 0, boxSizing: "border-box" as const,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              borderRadius: 16, border: "1px solid " + (k === "del" ? "#fecaca" : "#e4e4e7"),
-              background: k === "del" ? "#fef2f2" : k ? "#fff" : "transparent",
-              color: k === "del" ? "#dc2626" : "#18181b", transition: "background 0.15s",
-              fontSize: 24, fontWeight: 700, lineHeight: 1,
-              cursor: k ? "pointer" : "default",
-              visibility: k ? "visible" : "hidden",
-              userSelect: "none"
-            }}>
+          <button key={i} type="button" className={k === "del" ? "dr-key dr-key-del" : "dr-key"} onClick={() => press(k)} disabled={!k} aria-label={k === "del" ? "Delete last digit" : k || undefined}
+            style={{ visibility: k ? "visible" : "hidden" }}>
             {k === "del" ? <Delete size={24} strokeWidth={2} aria-hidden="true" style={{ display: "block" }} /> : k}
           </button>
         ))}
@@ -352,25 +352,23 @@ function PinEntry({ title, subtitle, onVerify, employees, type = "employee" }: a
 
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
-      <div style={{ ...S.card, maxWidth: 400, width: "100%", textAlign: "center" as const, padding: "28px 24px 24px" }}>
-        <div style={{ width: 56, height: 56, borderRadius: "50%", background: "linear-gradient(135deg, #dc2626, #b91c1c)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: 24 }}>
-          {type === "manager" ? <Lock size={24} strokeWidth={2} aria-hidden="true" /> : <User size={24} strokeWidth={2} aria-hidden="true" />}
+      <div className="dr-card" style={{ maxWidth: 400, width: "100%", padding: "24px 24px 22px" }}>
+        <div style={{ textAlign: "left", marginBottom: 18 }}>
+          <h2 style={{ color: "var(--ink-primary)", margin: 0, fontSize: 22, fontWeight: 700, lineHeight: 1.2 }}>{title}</h2>
+          <p style={{ color: "var(--ink-muted)", fontSize: 13, margin: "4px 0 0", lineHeight: 1.4 }}>{subtitle || (type === "manager" ? "Enter manager PIN" : "Select your name, then enter your PIN")}</p>
         </div>
-        <h2 style={{ color: "#1e293b", margin: "0 0 4px", fontSize: 20 }}>{title}</h2>
-        <p style={{ color: "#94a3b8", fontSize: 13, marginBottom: 20 }}>{subtitle || (type === "manager" ? "Enter manager PIN" : "Select your name, then enter your PIN")}</p>
         {type !== "manager" && (
           <Select placeholder="Select Employee" value={sel} onChange={(e: any) => { setSel(e.target.value); setErr(""); setPin(""); }}
             options={(employees as string[]).map((name: string) => ({ value: name, label: name }))} />
         )}
-        <div style={{ animation: shake ? "shake 0.4s ease" : "none" }}>
+        <div className={shake ? "dr-shake" : undefined}>
           <PinPad value={pin} onChange={(v: string) => {
             if (type !== "manager" && !sel) { setErr("Select your name first"); return; }
             setPin(v); setErr("");
           }} />
         </div>
-        {checking && <p style={{ color: "#64748b", fontSize: 13, margin: "12px 0 0", fontWeight: 500 }}>Checking...</p>}
-        {err && !checking && <p style={{ color: "#dc2626", fontSize: 13, margin: "12px 0 0", fontWeight: 500 }}>{err}</p>}
-        <style>{`@keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-8px)} 40%,80%{transform:translateX(8px)} }`}</style>
+        {checking && <p style={{ color: "var(--ink-muted)", fontSize: 13, margin: "12px 0 0", fontWeight: 500 }}>Checking...</p>}
+        {err && !checking && <p style={{ color: "var(--brand-primary)", fontSize: 13, margin: "12px 0 0", fontWeight: 600 }}>{err}</p>}
       </div>
     </div>
   );
@@ -465,20 +463,20 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
   if (!emp) return <PinEntry title="Clock In / Out" subtitle="Verify your identity to start" onVerify={(e: any) => { setEmp(e); onAuth?.(); }} employees={rosterNames} />;
 
   if (showHistory) {
-    const statusColor: any = { pending: "#f59e0b", approved: "#16a34a", rejected: "#dc2626", edited: "#7c3aed" };
+    const statusColor: any = { pending: "var(--status-warn)", approved: "var(--status-ok)", rejected: "var(--brand-primary)", edited: "#7c3aed" };
     return (
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "center", minHeight: "60vh" }}>
         <div style={{ maxWidth: 540, width: "100%" }}>
           <div style={{ ...S.card, marginBottom: 16, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg, #dc2626, #b91c1c)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{emp.name[0]}</div>
-            <div style={{ flex: 1 }}>
-              <p style={{ color: "#1e293b", margin: 0, fontWeight: 700, fontSize: 17 }}>{emp.name}</p>
-              <p style={{ color: "#94a3b8", margin: 0, fontSize: 13 }}>{myHistory.length} time card(s)</p>
+            <div style={{ width: 48, height: 48, borderRadius: "50%", background: "var(--brand-primary)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{emp.name[0]}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 700, fontSize: 17, overflowWrap: "anywhere" as const }}>{emp.name}</p>
+              <p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{myHistory.length} time card(s)</p>
             </div>
           </div>
           {myHistory.length === 0 ? (
             <div style={{ ...S.card, textAlign: "center" as const, padding: 40 }}>
-              <p style={{ color: "#94a3b8", margin: 0 }}>You don&apos;t have any time cards yet.</p>
+              <p style={{ color: "var(--ink-muted)", margin: 0 }}>You don&apos;t have any time cards yet.</p>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column" as const, gap: 22 }}>
@@ -486,42 +484,42 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
                 const isCurrent = g.label === currentPeriodLabel;
                 return (
                 <div key={g.label}>
-                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "0 4px 8px", borderBottom: "1px solid #e2e8f0", marginBottom: 10 }}>
-                    <div>
-                      <p style={{ color: "#1e293b", margin: 0, fontWeight: 800, fontSize: 15 }}>{g.label}</p>
-                      <p style={{ color: "#94a3b8", margin: "2px 0 0", fontSize: 12 }}>
+                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "0 4px 8px", borderBottom: "1px solid var(--border-subtle)", marginBottom: 10 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 800, fontSize: 15 }}>{g.label}</p>
+                      <p style={{ color: "var(--ink-muted)", margin: "2px 0 0", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                         {g.entries.length} card(s){!isCurrent && g.pending > 0 ? " · " + g.pending.toFixed(2) + "h awaiting approval" : ""}
                       </p>
                     </div>
                     {isCurrent ? (
-                      <p style={{ color: "#94a3b8", margin: 0, fontWeight: 600, fontSize: 12, whiteSpace: "nowrap" as const }}>Total at period close</p>
+                      <p style={{ color: "var(--ink-muted)", margin: 0, fontWeight: 600, fontSize: 12, whiteSpace: "nowrap" as const }}>Total at period close</p>
                     ) : (
-                      <p style={{ color: "#16a34a", margin: 0, fontWeight: 800, fontSize: 20, whiteSpace: "nowrap" as const }}>{g.hours.toFixed(2)}h</p>
+                      <p style={{ color: "var(--status-ok)", margin: 0, fontWeight: 800, fontSize: 20, whiteSpace: "nowrap" as const, fontVariantNumeric: "tabular-nums" }}>{g.hours.toFixed(2)}h</p>
                     )}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
               {g.entries.map((h: any) => {
-                const sc = statusColor[h.status] || "#94a3b8";
+                const sc = statusColor[h.status] || "var(--ink-muted)";
                 return (
                   <div key={h.id} style={{ ...S.card, padding: 16 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                      <div>
-                        <p style={{ color: "#1e293b", margin: 0, fontWeight: 700, fontSize: 15 }}>{formatDate(h.clockIn)}</p>
-                        <p style={{ color: "#64748b", margin: "2px 0 0", fontSize: 12 }}>{formatTime(h.clockIn)} – {h.clockOut ? formatTime(h.clockOut) : "-"}</p>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 8 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 700, fontSize: 15 }}>{formatDate(h.clockIn)}</p>
+                        <p style={{ color: "var(--ink-muted)", margin: "2px 0 0", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{formatTime(h.clockIn)} – {h.clockOut ? formatTime(h.clockOut) : "-"}</p>
                       </div>
-                      <div style={{ textAlign: "right" as const }}>
-                        <p style={{ color: "#1e293b", margin: 0, fontWeight: 800, fontSize: 18 }}>{h.hours}h</p>
+                      <div style={{ textAlign: "right" as const, flexShrink: 0 }}>
+                        <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 800, fontSize: 18, fontVariantNumeric: "tabular-nums" }}>{h.hours}h</p>
                         <Badge color={sc}>{(h.status || "").charAt(0).toUpperCase() + (h.status || "").slice(1)}</Badge>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 14, flexWrap: "wrap" as const }}>
-                      <span style={{ fontSize: 12, color: "#475569", display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /> {siteLabel(h)}</span>
-                      <span style={{ fontSize: 12, color: "#475569", display: "inline-flex", alignItems: "center", gap: 4 }}><User size={16} strokeWidth={2} aria-hidden="true" /> {h.manager || "Unassigned"}</span>
+                      <span style={{ fontSize: 12, color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 4, minWidth: 0, overflowWrap: "anywhere" as const }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /> {siteLabel(h)}</span>
+                      <span style={{ fontSize: 12, color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 4, minWidth: 0, overflowWrap: "anywhere" as const }}><User size={16} strokeWidth={2} aria-hidden="true" /> {h.manager || "Unassigned"}</span>
                     </div>
                     {h.notes && (
-                      <div style={{ background: "#fef3c7", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 12px", marginTop: 10, display: "flex", gap: 8, alignItems: "flex-start" }}>
-                        <span style={{ fontSize: 14 }}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></span>
-                        <p style={{ color: "#78350f", margin: 0, fontSize: 12, lineHeight: 1.4, whiteSpace: "pre-wrap" as const }}>
+                      <div style={{ background: "var(--status-warn-bg)", border: "1px solid var(--status-warn-border)", borderRadius: 8, padding: "8px 12px", marginTop: 10, display: "flex", gap: 8, alignItems: "flex-start" }}>
+                        <span style={{ fontSize: 14, flexShrink: 0 }}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></span>
+                        <p style={{ color: "var(--status-warn)", margin: 0, fontSize: 12, lineHeight: 1.4, whiteSpace: "pre-wrap" as const, minWidth: 0, overflowWrap: "anywhere" as const }}>
                           <strong>Manager note:</strong> {h.notes}
                         </p>
                       </div>
@@ -545,11 +543,11 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
       <div style={{ maxWidth: 480, width: "100%" }}>
         {msg && (
-          <div role="status" aria-live="polite" style={{ ...S.card, textAlign: "center" as const, marginBottom: 20, padding: "32px 24px", borderColor: msg.type === "success" ? "#bbf7d0" : "#fecaca", background: msg.type === "success" ? "#f0fdf4" : "#fef2f2" }}>
-            <div style={{ width: 64, height: 64, borderRadius: "50%", margin: "0 auto 16px", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: msg.type === "success" ? "#16a34a" : "#dc2626" }}>
+          <div role="status" aria-live="polite" style={{ ...S.card, textAlign: "center" as const, marginBottom: 20, padding: "32px 24px", borderColor: msg.type === "success" ? "var(--status-ok-border)" : "var(--brand-border)", background: msg.type === "success" ? "var(--status-ok-bg)" : "var(--brand-tint)" }}>
+            <div style={{ width: 64, height: 64, borderRadius: "50%", margin: "0 auto 16px", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: msg.type === "success" ? "var(--status-ok)" : "var(--brand-primary)" }}>
               {msg.type === "success" ? <Check size={32} strokeWidth={2.5} aria-hidden="true" /> : <AlertTriangle size={30} strokeWidth={2.25} aria-hidden="true" />}
             </div>
-            <p style={{ color: "#18181b", margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{msg.text}</p>
+            <p style={{ color: "var(--ink-primary)", margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{msg.text}</p>
             {msg.type === "error" && (
               // Errors do not auto-dismiss: the punch did not save, and the
               // employee needs to see that and deliberately retry.
@@ -560,21 +558,21 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
         {!msg && (
           <>
             <div style={{ ...S.card, marginBottom: 16, display: "flex", alignItems: "center", gap: 14 }}>
-              <div style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg, #dc2626, #b91c1c)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{emp.name[0]}</div>
-              <div style={{ flex: 1 }}>
-                <p style={{ color: "#1e293b", margin: 0, fontWeight: 700, fontSize: 17 }}>{emp.name}</p>
-                <p style={{ color: "#94a3b8", margin: 0, fontSize: 13 }}>{isClockedIn ? "Clocked in at " + isClockedIn.site : "Not currently clocked in"}</p>
+              <div style={{ width: 48, height: 48, borderRadius: "50%", background: "var(--brand-primary)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{emp.name[0]}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 700, fontSize: 17, overflowWrap: "anywhere" as const }}>{emp.name}</p>
+                <p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 13, overflowWrap: "anywhere" as const }}>{isClockedIn ? "Clocked in at " + isClockedIn.site : "Not currently clocked in"}</p>
               </div>
-              <Badge color={isClockedIn ? "#16a34a" : "#94a3b8"}>{isClockedIn ? "ACTIVE" : "IDLE"}</Badge>
+              <Badge color={isClockedIn ? "var(--status-ok)" : "var(--ink-muted)"}>{isClockedIn ? "ACTIVE" : "IDLE"}</Badge>
             </div>
             <div style={S.card}>
               {isClockedIn ? (
                 <div style={{ textAlign: "center" as const, padding: "20px 0" }}>
-                  <p style={{ color: "#64748b", fontSize: 14, marginBottom: 4 }}>Clocked in since</p>
-                  <p style={{ color: "#1e293b", fontSize: 28, fontWeight: 800, margin: "0 0 4px" }}>{formatTime(isClockedIn.clockIn)}</p>
-                  <p style={{ color: "#94a3b8", fontSize: 13, marginBottom: 20 }}>at {isClockedIn.site}</p>
+                  <p style={{ color: "var(--ink-muted)", fontSize: 14, marginBottom: 4 }}>Clocked in since</p>
+                  <p style={{ color: "var(--ink-primary)", fontSize: 28, fontWeight: 800, margin: "0 0 4px", fontVariantNumeric: "tabular-nums" }}>{formatTime(isClockedIn.clockIn)}</p>
+                  <p style={{ color: "var(--ink-muted)", fontSize: 13, marginBottom: 20, overflowWrap: "anywhere" as const }}>at {isClockedIn.site}</p>
                   <Btn onClick={clockOut} disabled={loading} style={{ width: "100%", minHeight: 60, fontSize: 18 }}>{loading ? "Saving..." : "Clock Out"}</Btn>
-                  <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 10 }}>30 minutes will be automatically deducted for lunch</p>
+                  <p style={{ color: "var(--ink-muted)", fontSize: 12, marginTop: 10 }}>30 minutes will be automatically deducted for lunch</p>
                 </div>
               ) : (
                 <>
@@ -582,8 +580,8 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
                     onChange={(e: any) => { setSite(e.target.value); checkGeo(e.target.value); }}
                     options={activeSites.map((s: any) => ({ value: s.id, label: s.name }))} />
                   {geoStatus && (
-                    <div style={{ padding: 12, borderRadius: 10, marginBottom: 14, background: geoStatus === "verified" ? "#f0fdf4" : geoStatus === "checking" ? "#f8fafc" : "#fef2f2", border: "1px solid " + (geoStatus === "verified" ? "#bbf7d0" : geoStatus === "checking" ? "#e2e8f0" : "#fecaca") }}>
-                      <p style={{ color: geoStatus === "verified" ? "#15803d" : geoStatus === "checking" ? "#64748b" : "#dc2626", margin: 0, fontSize: 13, fontWeight: 500 }}>
+                    <div style={{ padding: 12, borderRadius: 10, marginBottom: 14, background: geoStatus === "verified" ? "var(--status-ok-bg)" : geoStatus === "checking" ? "var(--surface-subtle)" : "var(--brand-tint)", border: "1px solid " + (geoStatus === "verified" ? "var(--status-ok-border)" : geoStatus === "checking" ? "var(--border-subtle)" : "var(--brand-border)") }}>
+                      <p style={{ color: geoStatus === "verified" ? "var(--status-ok)" : geoStatus === "checking" ? "var(--ink-muted)" : "var(--brand-primary)", margin: 0, fontSize: 13, fontWeight: 500 }}>
                         {geoStatus === "checking" && "Verifying your location..."}
                         {geoStatus === "verified" && "Location verified - you are within range of the job site"}
                         {geoStatus === "too_far" && "You are too far from this job site"}
@@ -597,18 +595,18 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
               )}
             </div>
             <div style={{ ...S.card, marginTop: 10 }}>
-              <p style={{ color: "#94a3b8", margin: "0 0 10px", fontSize: 11, fontWeight: 700, letterSpacing: 1 }}>MY HOURS BY PAY PERIOD</p>
+              <p style={{ color: "var(--ink-muted)", margin: "0 0 10px", fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>MY HOURS BY PAY PERIOD</p>
               {periodRows.length === 0 ? (
-                <p style={{ color: "#94a3b8", margin: 0, fontSize: 13 }}>No completed pay periods yet.</p>
+                <p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 13 }}>No completed pay periods yet.</p>
               ) : (
                 periodRows.map((g, i) => (
-                  <div key={g.label} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "9px 0", borderTop: i === 0 ? "none" : "1px solid #f1f5f9" }}>
-                    <p style={{ color: "#1e293b", margin: 0, fontSize: 14, fontWeight: 500 }}>{g.label}</p>
-                    <p style={{ color: "#475569", margin: 0, fontWeight: 800, fontSize: 16, whiteSpace: "nowrap" as const }}>{g.hours.toFixed(2)}h</p>
+                  <div key={g.label} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "9px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-subtle)" }}>
+                    <p style={{ color: "var(--ink-primary)", margin: 0, fontSize: 14, fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" as const }}>{g.label}</p>
+                    <p style={{ color: "var(--ink-secondary)", margin: 0, fontWeight: 800, fontSize: 16, whiteSpace: "nowrap" as const, fontVariantNumeric: "tabular-nums" }}>{g.hours.toFixed(2)}h</p>
                   </div>
                 ))
               )}
-              <p style={{ color: "#94a3b8", margin: "10px 0 0", fontSize: 11, borderTop: "1px solid #f1f5f9", paddingTop: 10 }}>
+              <p style={{ color: "var(--ink-muted)", margin: "10px 0 0", fontSize: 12, borderTop: "1px solid var(--surface-subtle)", paddingTop: 10 }}>
                 Totals for {currentPeriodLabel} are available once the pay period closes.
               </p>
             </div>
@@ -662,15 +660,15 @@ function PhotoPage({ sites }: any) {
       <div style={{ ...S.card, textAlign: "center" as const, maxWidth: 420, width: "100%", padding: 32 }}>
         {result.error ? (
           <>
-            <h3 style={{ color: "#dc2626", margin: "0 0 8px" }}>Upload failed</h3>
-            <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 20px", wordBreak: "break-word" as const }}>{result.error}</p>
+            <h3 style={{ color: "var(--brand-primary)", margin: "0 0 8px" }}>Upload failed</h3>
+            <p style={{ color: "var(--ink-muted)", fontSize: 13, margin: "0 0 20px", wordBreak: "break-word" as const }}>{result.error}</p>
             <Btn onClick={() => setResult(null)}>Try Again</Btn>
           </>
         ) : (
           <>
-            <h3 style={{ color: "#1e293b", margin: "0 0 8px" }}>{result.count} photo(s) uploaded</h3>
-            <p style={{ color: "#64748b", fontSize: 14, margin: "0 0 4px" }}>Saved to Google Drive:</p>
-            <p style={{ color: "#475569", fontSize: 13, fontFamily: "monospace", background: "#f1f5f9", padding: "8px 12px", borderRadius: 8, margin: "8px 0 20px" }}>{result.folder}/</p>
+            <h3 style={{ color: "var(--ink-primary)", margin: "0 0 8px" }}>{result.count} photo(s) uploaded</h3>
+            <p style={{ color: "var(--ink-muted)", fontSize: 14, margin: "0 0 4px" }}>Saved to Google Drive:</p>
+            <p style={{ color: "var(--ink-secondary)", fontSize: 13, fontFamily: "monospace", background: "var(--surface-subtle)", padding: "8px 12px", borderRadius: 8, margin: "8px 0 20px", overflowWrap: "anywhere" as const }}>{result.folder}/</p>
             <Btn onClick={() => { setEmp(null); setPhotos([]); setResult(null); setSite(""); }}>Done</Btn>
           </>
         )}
@@ -682,32 +680,32 @@ function PhotoPage({ sites }: any) {
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
       <div style={{ maxWidth: 480, width: "100%" }}>
         <div style={{ ...S.card, marginBottom: 12, display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #dc2626, #b91c1c)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700 }}>{emp.name[0]}</div>
-          <div><p style={{ color: "#1e293b", margin: 0, fontWeight: 600 }}>{emp.name}</p><p style={{ color: "#94a3b8", margin: 0, fontSize: 12 }}>Photo Upload</p></div>
+          <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--brand-primary)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, flexShrink: 0 }}>{emp.name[0]}</div>
+          <div style={{ minWidth: 0 }}><p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 600, overflowWrap: "anywhere" as const }}>{emp.name}</p><p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 12 }}>Photo Upload</p></div>
         </div>
         <div style={S.card}>
           <Select label="Job Site" placeholder="Select job site" value={site} onChange={(e: any) => setSite(e.target.value)}
             options={activeSites.map((s: any) => ({ value: s.id, label: s.name }))} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
             <button type="button" onClick={() => cameraRef.current?.click()}
-              style={{ padding: "16px 12px", borderRadius: 12, border: "2px dashed #d1d5db", background: "#fafbfc", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 6 }}>
+              style={{ padding: "16px 12px", borderRadius: 12, border: "2px dashed var(--border-strong)", background: "var(--surface-subtle)", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 6 }}>
               <span style={{ fontSize: 24 }}><Camera size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span style={{ color: "#1e293b", fontSize: 13, fontWeight: 600 }}>Take Photo</span>
+              <span style={{ color: "var(--ink-primary)", fontSize: 13, fontWeight: 600 }}>Take Photo</span>
             </button>
             <button type="button" onClick={() => fileRef.current?.click()}
-              style={{ padding: "16px 12px", borderRadius: 12, border: "2px dashed #d1d5db", background: "#fafbfc", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 6 }}>
+              style={{ padding: "16px 12px", borderRadius: 12, border: "2px dashed var(--border-strong)", background: "var(--surface-subtle)", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 6 }}>
               <span style={{ fontSize: 24 }}><ImageIcon size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span style={{ color: "#1e293b", fontSize: 13, fontWeight: 600 }}>Choose from Gallery</span>
+              <span style={{ color: "var(--ink-primary)", fontSize: 13, fontWeight: 600 }}>Choose from Gallery</span>
             </button>
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e: any) => handleFiles(e.target.files)} />
             <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e: any) => handleFiles(e.target.files)} />
           </div>
-          <p style={{ color: "#94a3b8", margin: "0 0 12px", fontSize: 11, textAlign: "center" as const }}>All formats accepted (HEIC, JPG, PNG, WebP)</p>
+          <p style={{ color: "var(--ink-muted)", margin: "0 0 12px", fontSize: 12, textAlign: "center" as const }}>All formats accepted (HEIC, JPG, PNG, WebP)</p>
           {photos.length > 0 && (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10, marginBottom: 16 }}>
                 {photos.map((p: any, i: number) => (
-                  <div key={i} style={{ borderRadius: 10, overflow: "hidden", border: "1px solid #e5e7eb", background: "#fff", display: "flex", flexDirection: "column" as const }}>
+                  <div key={i} style={{ borderRadius: 10, overflow: "hidden", border: "1px solid var(--border-subtle)", background: "#fff", display: "flex", flexDirection: "column" as const }}>
                     <div style={{ position: "relative", aspectRatio: "1" }}>
                       <img src={p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                       <button onClick={() => setPhotos((x: any[]) => x.filter((_: any, j: number) => j !== i))} style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24, borderRadius: "50%", background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", cursor: "pointer", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>X</button>
@@ -717,15 +715,15 @@ function PhotoPage({ sites }: any) {
                       onChange={(e) => updateNote(i, e.target.value)}
                       placeholder="Add a caption (optional)..."
                       rows={2}
-                      style={{ width: "100%", border: "none", borderTop: "1px solid #f1f5f9", padding: "8px 10px", fontSize: 12, color: "#1e293b", outline: "none", background: "#fff", boxSizing: "border-box" as const, resize: "none" as const, fontFamily: "inherit", minHeight: 44 }}
+                      style={{ width: "100%", border: "none", borderTop: "1px solid var(--surface-subtle)", padding: "8px 10px", fontSize: 12, color: "var(--ink-primary)", outline: "none", background: "#fff", boxSizing: "border-box" as const, resize: "none" as const, fontFamily: "inherit", minHeight: 44 }}
                     />
                   </div>
                 ))}
               </div>
               {site && (
-                <div style={{ background: "#f8fafc", borderRadius: 8, padding: 10, marginBottom: 14, fontSize: 12, color: "#64748b" }}>
-                  Will save to: <strong style={{ color: "#475569" }}>Dean Ryan App Photos / {sites.find((x: any) => x.id === Number(site))?.name} /</strong><br />
-                  Named: <strong style={{ color: "#475569" }}>{formatDateFile(new Date())}_{emp.name}_photo.jpg</strong>
+                <div style={{ background: "var(--surface-subtle)", borderRadius: 8, padding: 10, marginBottom: 14, fontSize: 12, color: "var(--ink-muted)", minWidth: 0, overflowWrap: "anywhere" as const }}>
+                  Will save to: <strong style={{ color: "var(--ink-secondary)" }}>Dean Ryan App Photos / {sites.find((x: any) => x.id === Number(site))?.name} /</strong><br />
+                  Named: <strong style={{ color: "var(--ink-secondary)" }}>{formatDateFile(new Date())}_{emp.name}_photo.jpg</strong>
                 </div>
               )}
             </>
@@ -777,29 +775,29 @@ function ActiveBoard({ activeClocks, history, managerAuth, setManagerAuth }: any
   activeClocks.forEach((c: any) => { activeMap[c.employee] = c; });
 
   const recentCards = history.slice(0, 10);
-  const DARK_GREEN = "#1a3620";
-  const ACCENT = "#22c55e";
+  const DARK_GREEN = "var(--status-ok)";
+  const ACCENT = "var(--status-ok)";
 
   return (
     <div style={{ width: "100%" }}>
       {/* Pay period bar */}
       <div style={{ ...S.card, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" as const, gap: 12, marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: 1 }}>PAY PERIOD</span>
-          <select value={selPeriodIdx} onChange={(e) => setSelPeriodIdx(Number(e.target.value))}
-            style={{ padding: "7px 12px", border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 14, color: "#1e293b", background: "#f8fafc", fontWeight: 500 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", letterSpacing: 1 }}>PAY PERIOD</span>
+          <select className="dr-select" value={selPeriodIdx} onChange={(e) => setSelPeriodIdx(Number(e.target.value))}
+            style={{ width: "auto", minWidth: 160 }}>
             {periods.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
           </select>
         </div>
         <div style={{ display: "flex", gap: 20 }}>
           {[
-            { val: periodEntries.length, label: "CARDS", color: "#1e293b" },
+            { val: periodEntries.length, label: "CARDS", color: "var(--ink-primary)" },
             { val: periodHrs.toFixed(1) + "h", label: "HOURS", color: ACCENT },
-            { val: pendingCount, label: "PENDING", color: "#1e293b" },
+            { val: pendingCount, label: "PENDING", color: "var(--ink-primary)" },
           ].map((s, i) => (
             <div key={i} style={{ textAlign: "center" as const }}>
-              <div style={{ fontSize: 22, fontWeight: 800, color: s.color, lineHeight: 1 }}>{s.val}</div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", letterSpacing: 1 }}>{s.label}</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: s.color, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{s.val}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", letterSpacing: 1 }}>{s.label}</div>
             </div>
           ))}
         </div>
@@ -811,13 +809,13 @@ function ActiveBoard({ activeClocks, history, managerAuth, setManagerAuth }: any
       {/* Stat cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 20 }}>
         {[
-          { val: activeClocks.length, label: "ON SITE NOW", color: "#1e293b" },
-          { val: shiftsToday, label: "SHIFTS TODAY", color: "#1e293b" },
+          { val: activeClocks.length, label: "ON SITE NOW", color: "var(--ink-primary)" },
+          { val: shiftsToday, label: "SHIFTS TODAY", color: "var(--ink-primary)" },
           { val: periodHrs.toFixed(1) + "h", label: "PERIOD HRS", color: ACCENT },
         ].map((s, i) => (
           <div key={i} style={{ ...S.card, textAlign: "center" as const, padding: "18px 12px" }}>
-            <div style={{ fontSize: 30, fontWeight: 800, color: s.color, lineHeight: 1 }}>{s.val}</div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: 0.8, marginTop: 5, textTransform: "uppercase" as const }}>{s.label}</div>
+            <div style={{ fontSize: 30, fontWeight: 800, color: s.color, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{s.val}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", letterSpacing: 0.8, marginTop: 5, textTransform: "uppercase" as const }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -831,21 +829,20 @@ function ActiveBoard({ activeClocks, history, managerAuth, setManagerAuth }: any
             <div key={emp.name} style={{
               background: active ? DARK_GREEN : "#fff",
               borderRadius: 12,
-              border: active ? "none" : "1px solid #e5e7eb",
+              border: active ? "none" : "1px solid var(--border-subtle)",
               padding: "14px 14px 12px",
               position: "relative" as const,
               boxShadow: active ? "0 2px 8px rgba(26,54,32,0.2)" : "0 1px 3px rgba(0,0,0,0.04)",
               minHeight: 80,
               display: "flex", flexDirection: "column" as const, justifyContent: "space-between",
             }}>
-              <div style={{ position: "absolute" as const, top: 12, right: 12, width: 10, height: 10, borderRadius: "50%", background: active ? ACCENT : "#d1d5db", boxShadow: active ? "0 0 6px " + ACCENT : "none" }} />
-              <div>
-                <p style={{ color: active ? "#fff" : "#1e293b", margin: "0 0 2px", fontWeight: 700, fontSize: 13, paddingRight: 16 }}>{emp.name}</p>
-                <p style={{ color: active ? "#86efac" : "#94a3b8", margin: 0, fontSize: 11, fontWeight: 600 }}>
+              <div style={{ minWidth: 0 }}>
+                <p style={{ color: active ? "#fff" : "var(--ink-primary)", margin: "0 0 2px", fontWeight: 700, fontSize: 13, overflowWrap: "anywhere" as const }}>{emp.name}</p>
+                <p style={{ color: active ? "var(--status-ok-border)" : "var(--ink-muted)", margin: 0, fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
                   {active ? "SINCE " + formatTime(active.clockIn) : "NOT CLOCKED IN"}
                 </p>
               </div>
-              {active && <p style={{ color: "#86efac", margin: "8px 0 0", fontSize: 11 }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /> {active.site}</p>}
+              {active && <p style={{ color: "var(--status-ok-border)", margin: "8px 0 0", fontSize: 12, overflowWrap: "anywhere" as const }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /> {active.site}</p>}
             </div>
           );
         })}
@@ -854,28 +851,26 @@ function ActiveBoard({ activeClocks, history, managerAuth, setManagerAuth }: any
       {/* Recent Cards */}
       {recentCards.length > 0 && (
         <>
-          <h3 style={{ color: "#1e293b", margin: "0 0 12px", fontSize: 18, fontWeight: 700 }}>Recent Cards</h3>
+          <h3 style={{ color: "var(--ink-primary)", margin: "0 0 12px", fontSize: 18, fontWeight: 700 }}>Recent Cards</h3>
           <div style={{ display: "flex", flexDirection: "column" as const, gap: 8 }}>
             {recentCards.map((h: any, i: number) => {
-              const sc = ({ pending: "#16a34a", approved: "#16a34a", rejected: "#dc2626", edited: "#7c3aed" } as any)[h.status] || "#94a3b8";
+              const sc = ({ pending: "var(--status-warn)", approved: "var(--status-ok)", rejected: "var(--brand-primary)", edited: "#7c3aed" } as any)[h.status] || "var(--ink-muted)";
               return (
                 <div key={i} style={{ ...S.card, padding: "14px 16px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ color: "#1e293b", margin: "0 0 3px", fontWeight: 700, fontSize: 15 }}>{h.employee}</p>
-                      <p style={{ color: "#64748b", margin: "0 0 8px", fontSize: 12 }}>{formatDate(h.clockIn)} · {formatTime(h.clockIn)}–{formatTime(h.clockOut)}</p>
+                      <p style={{ color: "var(--ink-primary)", margin: "0 0 3px", fontWeight: 700, fontSize: 15, overflowWrap: "anywhere" as const }}>{h.employee}</p>
+                      <p style={{ color: "var(--ink-muted)", margin: "0 0 8px", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{formatDate(h.clockIn)} · {formatTime(h.clockIn)}–{formatTime(h.clockOut)}</p>
                       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" as const }}>
-                        <span style={{ fontSize: 12, color: "#64748b" }}><Clock size={16} strokeWidth={2} aria-hidden="true" /> 30min</span>
-                        <span style={{ fontSize: 12, color: h.clockOutWithinFence === false ? "#b91c1c" : "#64748b" }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /> {siteLabel(h)}</span>
-                        <span style={{ fontSize: 12, color: "#64748b" }}><User size={16} strokeWidth={2} aria-hidden="true" /> {h.manager || "Unassigned"}</span>
+                        <span style={{ fontSize: 12, color: "var(--ink-muted)" }}><Clock size={16} strokeWidth={2} aria-hidden="true" /> 30min</span>
+                        <span style={{ fontSize: 12, color: h.clockOutWithinFence === false ? "var(--brand-primary)" : "var(--ink-muted)", minWidth: 0, overflowWrap: "anywhere" as const }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /> {siteLabel(h)}</span>
+                        <span style={{ fontSize: 12, color: "var(--ink-muted)", minWidth: 0, overflowWrap: "anywhere" as const }}><User size={16} strokeWidth={2} aria-hidden="true" /> {h.manager || "Unassigned"}</span>
                         {h.status === "pending" && <span style={{ fontSize: 12 }}><AlertTriangle size={16} strokeWidth={2} aria-hidden="true" /></span>}
                       </div>
                     </div>
                     <div style={{ textAlign: "right" as const, flexShrink: 0 }}>
-                      <p style={{ color: "#1e293b", margin: "0 0 6px", fontWeight: 800, fontSize: 18 }}>{h.hours}h</p>
-                      <span style={{ display: "inline-block", padding: "3px 10px", borderRadius: 20, background: sc + "18", color: sc, fontSize: 11, fontWeight: 700 }}>
-                        {h.status.charAt(0).toUpperCase() + h.status.slice(1)}
-                      </span>
+                      <p style={{ color: "var(--ink-primary)", margin: "0 0 6px", fontWeight: 800, fontSize: 18, fontVariantNumeric: "tabular-nums" }}>{h.hours}h</p>
+                      <Badge color={sc}>{h.status.charAt(0).toUpperCase() + h.status.slice(1)}</Badge>
                     </div>
                   </div>
                 </div>
@@ -1229,7 +1224,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
   })() : 0;
 
   const totalHrs = filtered.filter((h: any) => h.status !== "rejected").reduce((s: number, h: any) => s + h.hours, 0);
-  const statusColor: any = { pending: "#f59e0b", approved: "#16a34a", rejected: "#dc2626", edited: "#7c3aed" };
+  const statusColor: any = { pending: "var(--status-warn)", approved: "var(--status-ok)", rejected: "var(--brand-primary)", edited: "#7c3aed" };
 
   const siteOptions = (currentSiteId: number, currentSiteName: string) => {
     const opts = sites.filter((s: any) => s.active || s.id === currentSiteId).map((s: any) => ({ value: s.id, label: s.name }));
@@ -1243,15 +1238,15 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
     <div style={{ width: "100%" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, flexWrap: "wrap" as const, gap: 12 }}>
         <div>
-          <h2 style={{ color: "#1e293b", margin: 0, fontSize: 24, fontWeight: 800 }}>Pay Period History</h2>
-          <p style={{ color: "#94a3b8", margin: "4px 0 0", fontSize: 14 }}>Current: <strong style={{ color: "#475569" }}>{currentPP.label}</strong></p>
+          <h2 style={{ color: "var(--ink-primary)", margin: 0, fontSize: 24, fontWeight: 800 }}>Pay Period History</h2>
+          <p style={{ color: "var(--ink-muted)", margin: "4px 0 0", fontSize: 14 }}>Current: <strong style={{ color: "var(--ink-secondary)" }}>{currentPP.label}</strong></p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" as const }}>
-          <select value={periodIdx} onChange={(e) => setPeriodIdx(Number(e.target.value))} style={{ ...S.input, width: "auto", padding: "8px 12px", fontSize: 13 }}>
+          <select className="dr-select" value={periodIdx} onChange={(e) => setPeriodIdx(Number(e.target.value))} style={{ width: "auto", paddingRight: 40 }}>
             {periods.map((p, i) => <option key={i} value={i}>{p.label}{i === 0 ? " (current)" : ""}</option>)}
             <option value={-1}>All Time</option>
           </select>
-          <select value={selEmployee} onChange={(e) => setSelEmployee(e.target.value)} style={{ ...S.input, width: "auto", padding: "8px 12px", fontSize: 13 }}>
+          <select className="dr-select" value={selEmployee} onChange={(e) => setSelEmployee(e.target.value)} style={{ width: "auto", paddingRight: 40 }}>
             <option value="all">All Employees</option>
             {employeeOptions.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
@@ -1261,63 +1256,63 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 20 }}>
         {[
-          { label: "Entries", value: filtered.length, color: "#475569" },
-          { label: "Total Hours", value: totalHrs.toFixed(1) + "h", color: "#1e293b" },
-          { label: "Pending", value: filtered.filter((h: any) => h.status === "pending").length, color: "#f59e0b" },
-          { label: "Approved", value: filtered.filter((h: any) => h.status === "approved").length, color: "#16a34a" },
+          { label: "Entries", value: filtered.length, color: "var(--ink-secondary)" },
+          { label: "Total Hours", value: totalHrs.toFixed(1) + "h", color: "var(--ink-primary)" },
+          { label: "Pending", value: filtered.filter((h: any) => h.status === "pending").length, color: "var(--status-warn)" },
+          { label: "Approved", value: filtered.filter((h: any) => h.status === "approved").length, color: "var(--status-ok)" },
         ].map((c, i) => (
           <div key={i} style={{ ...S.card, textAlign: "center" as const, padding: 14 }}>
-            <p style={{ color: "#94a3b8", margin: 0, fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, letterSpacing: 0.5 }}>{c.label}</p>
-            <p style={{ color: c.color, margin: "4px 0 0", fontSize: 24, fontWeight: 800 }}>{c.value}</p>
+            <p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 12, fontWeight: 600, textTransform: "uppercase" as const, letterSpacing: 0.5 }}>{c.label}</p>
+            <p style={{ color: c.color, margin: "4px 0 0", fontSize: 24, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{c.value}</p>
           </div>
         ))}
       </div>
       {filtered.length === 0 ? (
         <div style={{ ...S.card, textAlign: "center" as const, padding: 60 }}>
-          <h3 style={{ color: "#94a3b8", fontWeight: 500 }}>No entries for this period</h3>
+          <h3 style={{ color: "var(--ink-muted)", fontWeight: 500 }}>No entries for this period</h3>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column" as const, gap: 12 }}>
           {filtered.map((h: any, i: number) => {
-            const sc = statusColor[h.status] || "#94a3b8";
+            const sc = statusColor[h.status] || "var(--ink-muted)";
             const showApprove = h.status !== "approved";
             const showReject = h.status === "pending" || h.status === "edited";
             const fullDate = new Date(h.clockIn).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
             return (
               <div key={h.id || i} style={{ ...S.card, padding: 18 }}>
                 {/* Header row: name + hours */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-                  <p style={{ color: "#1e293b", margin: 0, fontWeight: 800, fontSize: 18 }}>{h.employee}</p>
-                  <p style={{ color: "#1e293b", margin: 0, fontWeight: 800, fontSize: 20 }}>{h.hours}h</p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 4 }}>
+                  <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 800, fontSize: 18, minWidth: 0, overflowWrap: "anywhere" as const }}>{h.employee}</p>
+                  <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 800, fontSize: 20, whiteSpace: "nowrap" as const, fontVariantNumeric: "tabular-nums" }}>{h.hours}h</p>
                 </div>
                 {/* Date + status */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                  <p style={{ color: "#64748b", margin: 0, fontSize: 13 }}>{fullDate}</p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
+                  <p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 13 }}>{fullDate}</p>
                   <Badge color={sc}>{h.status.charAt(0).toUpperCase() + h.status.slice(1)}</Badge>
                 </div>
                 {/* Detail row */}
-                <div style={{ display: "flex", gap: 18, flexWrap: "wrap" as const, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #f1f5f9" }}>
-                  <span style={{ fontSize: 13, color: "#475569", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <div style={{ display: "flex", gap: 18, flexWrap: "wrap" as const, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid var(--surface-subtle)" }}>
+                  <span style={{ fontSize: 13, color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
                     <span style={{ fontSize: 14 }}><Clock size={16} strokeWidth={2} aria-hidden="true" /></span>
                     {formatTime(h.clockIn)} – {formatTime(h.clockOut)}
                   </span>
-                  <span style={{ fontSize: 13, color: "#475569", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 13, color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 6 }}>
                     <span style={{ fontSize: 14 }}><Coffee size={16} strokeWidth={2} aria-hidden="true" /></span>
                     30min
                   </span>
-                  <span style={{ fontSize: 13, color: h.clockOutWithinFence === false ? "#b91c1c" : "#475569", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 13, color: h.clockOutWithinFence === false ? "var(--brand-primary)" : "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflowWrap: "anywhere" as const }}>
                     <span style={{ fontSize: 14 }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /></span>
                     {siteLabel(h)}
                   </span>
-                  <span style={{ fontSize: 13, color: "#475569", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 13, color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflowWrap: "anywhere" as const }}>
                     <span style={{ fontSize: 14 }}><User size={16} strokeWidth={2} aria-hidden="true" /></span>
                     {h.manager || "Unassigned"}
                   </span>
                 </div>
                 {h.notes && (
-                  <div style={{ background: "#fef3c7", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 12px", marginBottom: 14, display: "flex", gap: 8, alignItems: "flex-start" }}>
-                    <span style={{ fontSize: 14 }}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></span>
-                    <p style={{ color: "#78350f", margin: 0, fontSize: 13, fontWeight: 500, lineHeight: 1.4, whiteSpace: "pre-wrap" as const }}>
+                  <div style={{ background: "var(--status-warn-bg)", border: "1px solid var(--status-warn-border)", borderRadius: 8, padding: "8px 12px", marginBottom: 14, display: "flex", gap: 8, alignItems: "flex-start" }}>
+                    <span style={{ fontSize: 14, flexShrink: 0 }}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></span>
+                    <p style={{ color: "var(--status-warn)", margin: 0, fontSize: 13, fontWeight: 500, lineHeight: 1.4, whiteSpace: "pre-wrap" as const, minWidth: 0, overflowWrap: "anywhere" as const }}>
                       <strong>Manager note:</strong> {h.notes}
                     </p>
                   </div>
@@ -1330,9 +1325,10 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
                 <div style={{ display: "flex", gap: 8, alignItems: "stretch", flexWrap: "wrap" as const }}>
                   {showApprove && (
                     <select
+                      className="dr-select"
                       value={getManager(h)}
                       onChange={(e) => setOverrideMgr((p) => ({ ...p, [h.id]: e.target.value }))}
-                      style={{ padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: 10, background: "#f8fafc", color: "#1e293b", fontSize: 13, fontWeight: 600, minWidth: 130, cursor: "pointer" }}
+                      style={{ width: "auto", minWidth: 130 }}
                     >
                       <option value="">Select manager…</option>
                       {managerNames.map((m: string) => <option key={m} value={m}>{m}</option>)}
@@ -1341,7 +1337,8 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
                   {showApprove && (
                     <button
                       onClick={() => doApprove(h)}
-                      style={{ flex: 1, minWidth: 160, padding: "11px 20px", background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#fff", border: "none", borderRadius: 10, cursor: "pointer", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                      className="dr-btn dr-btn-success"
+                      style={{ flex: 1, minWidth: 160 }}
                     >
                       <span style={{ fontSize: 15 }}><Check size={16} strokeWidth={2} aria-hidden="true" /></span> Approve
                     </button>
@@ -1349,14 +1346,16 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
                   {showReject && (
                     <button
                       onClick={() => onReject(h.id)}
-                      style={{ flex: showApprove ? "0 1 auto" : 1, minWidth: 160, padding: "11px 16px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 10, color: "#dc2626", cursor: "pointer", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                      className="dr-btn dr-btn-outline"
+                      style={{ flex: showApprove ? "0 1 auto" : 1, minWidth: 160, color: "var(--brand-primary)", background: "var(--brand-tint)", borderColor: "var(--brand-border)" }}
                     >
                       <span style={{ fontSize: 15 }}><X size={16} strokeWidth={2} aria-hidden="true" /></span> Reject
                     </button>
                   )}
                   <button
                     onClick={() => openEdit(h)}
-                    style={{ flex: !showApprove && !showReject ? 1 : "0 1 auto", minWidth: 120, padding: "11px 16px", background: "#fff", border: "1px solid #d1d5db", borderRadius: 10, color: "#475569", cursor: "pointer", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                    className="dr-btn dr-btn-outline"
+                    style={{ flex: !showApprove && !showReject ? 1 : "0 1 auto", minWidth: 120 }}
                   >
                     <span style={{ fontSize: 14 }}><Pencil size={16} strokeWidth={2} aria-hidden="true" /></span> Edit
                   </button>
@@ -1371,11 +1370,11 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
       <Modal open={!!editing} onClose={() => { setEditing(null); setEditErr(""); }}>
         {editing && (
           <>
-            <h3 style={{ color: "#1e293b", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Edit Shift</h3>
-            <p style={{ color: "#94a3b8", margin: "0 0 20px", fontSize: 13 }}>{editing.employee}</p>
+            <h3 style={{ color: "var(--ink-primary)", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Edit Shift</h3>
+            <p style={{ color: "var(--ink-muted)", margin: "0 0 20px", fontSize: 13 }}>{editing.employee}</p>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Date</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Date</label>
               <input
                 type="date"
                 value={editing.date}
@@ -1386,7 +1385,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
 
             <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
               <div style={{ flex: 1 }}>
-                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Clock In</label>
+                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Clock In</label>
                 <input
                   type="time"
                   value={editing.ci}
@@ -1395,7 +1394,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Clock Out</label>
+                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Clock Out</label>
                 <input
                   type="time"
                   value={editing.co}
@@ -1405,18 +1404,18 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
               </div>
             </div>
 
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
-              <p style={{ margin: 0, color: "#15803d", fontSize: 13, fontWeight: 700 }}>
-                {liveHours}h net <span style={{ fontWeight: 500, color: "#16a34a" }}>/ after 30-min lunch deduction</span>
+            <div style={{ background: "var(--status-ok-bg)", border: "1px solid var(--status-ok-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
+              <p style={{ margin: 0, color: "var(--status-ok)", fontSize: 13, fontWeight: 700 }}>
+                {liveHours}h net <span style={{ fontWeight: 500, color: "var(--status-ok)" }}>/ after 30-min lunch deduction</span>
               </p>
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Job Site</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Job Site</label>
               <select
+                className="dr-select"
                 value={editing.siteId || ""}
                 onChange={(e) => setEditing((p: any) => ({ ...p, siteId: Number(e.target.value) }))}
-                style={{ ...S.input, appearance: "none" as const }}
               >
                 {siteOptions(editing.siteId, editing.siteName).map((o: any) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -1425,11 +1424,11 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Manager</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Manager</label>
               <select
+                className="dr-select"
                 value={editing.manager || ""}
                 onChange={(e) => setEditing((p: any) => ({ ...p, manager: e.target.value }))}
-                style={{ ...S.input, appearance: "none" as const }}
               >
                 <option value="">Select manager…</option>
                 {managerNames.map((m: string) => <option key={m} value={m}>{m}</option>)}
@@ -1437,19 +1436,19 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Reason for Edit <span style={{ color: "#dc2626" }}>*</span></label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Reason for Edit <span style={{ color: "var(--brand-primary)" }}>*</span></label>
               <textarea
                 value={editing.notes}
                 onChange={(e) => { setEditing((p: any) => ({ ...p, notes: e.target.value })); if (editErr) setEditErr(""); }}
                 placeholder="Why are you editing this shift? The employee will see this."
                 rows={3}
-                style={{ ...S.input, resize: "vertical" as const, fontFamily: "inherit", borderColor: editErr ? "#fca5a5" : (S.input.border as string) }}
+                style={{ ...S.input, resize: "vertical" as const, fontFamily: "inherit", borderColor: editErr ? "var(--brand-border)" : (S.input.border as string) }}
               />
-              {editErr && <p style={{ color: "#dc2626", fontSize: 12, margin: "6px 0 0", fontWeight: 500 }}>{editErr}</p>}
+              {editErr && <p style={{ color: "var(--brand-primary)", fontSize: 12, margin: "6px 0 0", fontWeight: 500 }}>{editErr}</p>}
             </div>
 
-            <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10, padding: "10px 14px", marginBottom: 18 }}>
-              <p style={{ margin: 0, color: "#b45309", fontSize: 12, fontWeight: 600 }}>
+            <div style={{ background: "var(--status-warn-bg)", border: "1px solid var(--status-warn-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 18 }}>
+              <p style={{ margin: 0, color: "var(--status-warn)", fontSize: 12, fontWeight: 600 }}>
                 <Pencil size={16} strokeWidth={2} aria-hidden="true" /> Saving marks this shift <strong>Edited</strong> - approve or reject it afterward to finalize. The reason and what changed are shown to the employee.
               </p>
             </div>
@@ -1466,15 +1465,15 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
       <Modal open={!!creating} onClose={() => setCreating(null)}>
         {creating && (
           <>
-            <h3 style={{ color: "#1e293b", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Create Time Card</h3>
-            <p style={{ color: "#94a3b8", margin: "0 0 20px", fontSize: 13 }}>Manually add a shift for an employee - no location check required.</p>
+            <h3 style={{ color: "var(--ink-primary)", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Create Time Card</h3>
+            <p style={{ color: "var(--ink-muted)", margin: "0 0 20px", fontSize: 13 }}>Manually add a shift for an employee - no location check required.</p>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Employee</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Employee</label>
               <select
+                className="dr-select"
                 value={creating.employee}
                 onChange={(e) => setCreating((p: any) => ({ ...p, employee: e.target.value }))}
-                style={{ ...S.input, appearance: "none" as const }}
               >
                 <option value="">Select employee...</option>
                 {rosterNames.map((name: string) => <option key={name} value={name}>{name}</option>)}
@@ -1482,7 +1481,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Date</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Date</label>
               <input
                 type="date"
                 value={creating.date}
@@ -1493,7 +1492,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
 
             <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
               <div style={{ flex: 1 }}>
-                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Clock In</label>
+                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Clock In</label>
                 <input
                   type="time"
                   value={creating.ci}
@@ -1502,7 +1501,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Clock Out</label>
+                <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Clock Out</label>
                 <input
                   type="time"
                   value={creating.co}
@@ -1512,18 +1511,18 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
               </div>
             </div>
 
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
-              <p style={{ margin: 0, color: "#15803d", fontSize: 13, fontWeight: 700 }}>
-                {liveCreateHours}h net <span style={{ fontWeight: 500, color: "#16a34a" }}>/ after 30-min lunch deduction</span>
+            <div style={{ background: "var(--status-ok-bg)", border: "1px solid var(--status-ok-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
+              <p style={{ margin: 0, color: "var(--status-ok)", fontSize: 13, fontWeight: 700 }}>
+                {liveCreateHours}h net <span style={{ fontWeight: 500, color: "var(--status-ok)" }}>/ after 30-min lunch deduction</span>
               </p>
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Job Site</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Job Site</label>
               <select
+                className="dr-select"
                 value={creating.siteId || ""}
                 onChange={(e) => setCreating((p: any) => ({ ...p, siteId: Number(e.target.value) }))}
-                style={{ ...S.input, appearance: "none" as const }}
               >
                 <option value="">Select site...</option>
                 {sites.filter((s: any) => s.active).map((s: any) => (
@@ -1533,11 +1532,11 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Manager</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Manager</label>
               <select
+                className="dr-select"
                 value={creating.manager || ""}
                 onChange={(e) => setCreating((p: any) => ({ ...p, manager: e.target.value }))}
-                style={{ ...S.input, appearance: "none" as const }}
               >
                 <option value="">Select manager...</option>
                 {managerNames.map((m: string) => <option key={m} value={m}>{m}</option>)}
@@ -1545,7 +1544,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
             </div>
 
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 11 }}>Notes</label>
+              <label style={{ ...S.label, textTransform: "uppercase" as const, letterSpacing: 0.5, fontSize: 12 }}>Notes</label>
               <textarea
                 value={creating.notes}
                 onChange={(e) => setCreating((p: any) => ({ ...p, notes: e.target.value }))}
@@ -1555,8 +1554,8 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
               />
             </div>
 
-            <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 10, padding: "10px 14px", marginBottom: 18 }}>
-              <p style={{ margin: 0, color: "#b45309", fontSize: 12, fontWeight: 600 }}>
+            <div style={{ background: "var(--status-warn-bg)", border: "1px solid var(--status-warn-border)", borderRadius: 10, padding: "10px 14px", marginBottom: 18 }}>
+              <p style={{ margin: 0, color: "var(--status-warn)", fontSize: 12, fontWeight: 600 }}>
                 <Pencil size={16} strokeWidth={2} aria-hidden="true" /> This card will be added as Pending for your review.
               </p>
             </div>
@@ -1643,34 +1642,34 @@ function JobSites({ sites, onAddSite, onToggleSite, onRemoveSite, managerAuth, s
     <div style={{ width: "100%" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
         <div>
-          <h2 style={{ color: "#1e293b", margin: 0, fontSize: 24, fontWeight: 800 }}>Job Sites</h2>
-          <p style={{ color: "#94a3b8", margin: "4px 0 0", fontSize: 14 }}>{sites.filter((s: any) => s.active).length} active / {sites.length} total</p>
+          <h2 style={{ color: "var(--ink-primary)", margin: 0, fontSize: 24, fontWeight: 800 }}>Job Sites</h2>
+          <p style={{ color: "var(--ink-muted)", margin: "4px 0 0", fontSize: 14, fontVariantNumeric: "tabular-nums" }}>{sites.filter((s: any) => s.active).length} active / {sites.length} total</p>
         </div>
         <Btn onClick={() => { setErr(""); setLocNote(null); setShowAdd(true); }}>+ Add Site</Btn>
       </div>
       {err && !showAdd && (
-        <div style={{ ...S.card, borderLeft: "4px solid #dc2626", marginBottom: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <p style={{ color: "#dc2626", margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{err}</p>
-          <button onClick={() => setErr("")} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
+        <div style={{ ...S.card, border: "1px solid var(--brand-border)", background: "var(--brand-tint)", marginBottom: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 12 }}>
+          <p style={{ color: "var(--brand-primary)", margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{err}</p>
+          <button onClick={() => setErr("")} style={{ background: "transparent", border: "none", color: "var(--ink-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
         </div>
       )}
       <Modal open={showAdd} onClose={() => setShowAdd(false)}>
-        <h3 style={{ color: "#1e293b", marginTop: 0, fontSize: 20, fontWeight: 700 }}>Add New Job Site</h3>
+        <h3 style={{ color: "var(--ink-primary)", marginTop: 0, fontSize: 20, fontWeight: 700 }}>Add New Job Site</h3>
         <Input label="Site Name" value={nf.name} onChange={(e: any) => setNf((p: any) => ({ ...p, name: e.target.value }))} placeholder="e.g. Riverside" />
         <Input label="Address" value={nf.address} onChange={(e: any) => setNf((p: any) => ({ ...p, address: e.target.value }))} placeholder="e.g. 123 Main St, Ottawa, ON" />
         <button type="button" onClick={useMyLocation} disabled={locBusy}
-          style={{ width: "100%", padding: "11px 14px", marginBottom: 12, borderRadius: 10, border: "2px dashed #dc2626", background: "#fef2f2", color: "#b91c1c", cursor: "pointer", fontSize: 14, fontWeight: 700, opacity: locBusy ? 0.6 : 1 }}>
+          style={{ width: "100%", padding: "11px 14px", marginBottom: 12, borderRadius: 10, border: "2px dashed var(--brand-primary)", background: "var(--brand-tint)", color: "var(--brand-primary)", cursor: "pointer", fontSize: 14, fontWeight: 700, opacity: locBusy ? 0.6 : 1 }}>
           {locBusy ? "Reading GPS..." : "Use My Current Location"}
         </button>
         {locNote && (
-          <p style={{ color: locNote.ok ? "#15803d" : "#dc2626", fontSize: 12, margin: "-4px 0 12px", fontWeight: 500 }}>{locNote.text}</p>
+          <p style={{ color: locNote.ok ? "var(--status-ok)" : "var(--brand-primary)", fontSize: 12, margin: "-4px 0 12px", fontWeight: 500 }}>{locNote.text}</p>
         )}
         <div style={{ display: "flex", gap: 10 }}>
           <div style={{ flex: 1 }}><Input label="Latitude" type="number" step="any" value={nf.lat} onChange={(e: any) => setNf((p: any) => ({ ...p, lat: e.target.value }))} placeholder="45.3500" /></div>
           <div style={{ flex: 1 }}><Input label="Longitude" type="number" step="any" value={nf.lng} onChange={(e: any) => setNf((p: any) => ({ ...p, lng: e.target.value }))} placeholder="-75.7000" /></div>
         </div>
         {err && (
-          <p style={{ color: "#dc2626", fontSize: 13, margin: "0 0 12px", fontWeight: 500 }}>{err}</p>
+          <p style={{ color: "var(--brand-primary)", fontSize: 13, margin: "0 0 12px", fontWeight: 500 }}>{err}</p>
         )}
         <Btn onClick={addSite} disabled={busy} style={{ width: "100%" }}>
           {busy ? "Saving..." : "Add Job Site"}
@@ -1678,19 +1677,19 @@ function JobSites({ sites, onAddSite, onToggleSite, onRemoveSite, managerAuth, s
       </Modal>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 10 }}>
         {sites.map((s: any) => (
-          <div key={s.id} style={{ ...S.card, opacity: s.active ? 1 : 0.55, transition: "all 0.2s" }}>
+          <div key={s.id} style={{ ...S.card, opacity: s.active ? 1 : 0.55, transition: "opacity 180ms var(--ease-out)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-              <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flex: 1 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: s.active ? "#fef2f2" : "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /></div>
-                <div>
-                  <p style={{ color: "#1e293b", margin: 0, fontWeight: 700 }}>{s.name}</p>
-                  <p style={{ color: "#64748b", margin: "2px 0", fontSize: 13 }}>{s.address}</p>
-                  <p style={{ color: "#94a3b8", margin: 0, fontSize: 11, fontFamily: "monospace" }}>{s.lat}, {s.lng}</p>
+              <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flex: 1, minWidth: 0 }}>
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: s.active ? "var(--brand-tint)" : "var(--surface-subtle)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}><MapPin size={16} strokeWidth={2} aria-hidden="true" /></div>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 700, overflowWrap: "anywhere" as const }}>{s.name}</p>
+                  <p style={{ color: "var(--ink-muted)", margin: "2px 0", fontSize: 13, overflowWrap: "anywhere" as const }}>{s.address}</p>
+                  <p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 12, fontFamily: "monospace", fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" as const }}>{s.lat}, {s.lng}</p>
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                <button onClick={() => toggle(s.id)} style={{ background: s.active ? "#fffbeb" : "#f0fdf4", border: "1px solid " + (s.active ? "#fde68a" : "#bbf7d0"), borderRadius: 8, padding: "6px 12px", color: s.active ? "#b45309" : "#15803d", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>{s.active ? "Pause" : "Resume"}</button>
-                <button onClick={() => remove(s.id)} style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 12px", color: "#dc2626", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>Remove</button>
+                <button onClick={() => toggle(s.id)} style={{ background: s.active ? "var(--status-warn-bg)" : "var(--status-ok-bg)", border: "1px solid " + (s.active ? "var(--status-warn-border)" : "var(--status-ok-border)"), borderRadius: 8, padding: "6px 12px", color: s.active ? "var(--status-warn)" : "var(--status-ok)", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>{s.active ? "Pause" : "Resume"}</button>
+                <button onClick={() => remove(s.id)} style={{ background: "var(--brand-tint)", border: "1px solid var(--brand-border)", borderRadius: 8, padding: "6px 12px", color: "var(--brand-primary)", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>Remove</button>
               </div>
             </div>
           </div>
@@ -1756,9 +1755,9 @@ function CrewPage({ managerAuth, setManagerAuth, activeClocks, onCrewChanged }: 
   const pinInput = (value: string, onChange: (v: string) => void) => (
     <div style={{ marginBottom: 14 }}>
       <label style={S.label}>4-digit PIN</label>
-      <input value={value} inputMode="numeric" maxLength={4} placeholder="e.g. 7181"
+      <input className="dr-input" value={value} inputMode="numeric" maxLength={4} placeholder="e.g. 7181"
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
-        style={{ ...S.input, letterSpacing: 6, fontFamily: "monospace", fontSize: 18 }} />
+        style={{ letterSpacing: 6, fontFamily: "var(--font-jetbrains-mono), monospace", fontSize: 18 }} />
     </div>
   );
 
@@ -1766,60 +1765,60 @@ function CrewPage({ managerAuth, setManagerAuth, activeClocks, onCrewChanged }: 
     <div style={{ width: "100%" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
         <div>
-          <h2 style={{ color: "#1e293b", margin: 0, fontSize: 24, fontWeight: 800 }}>Crew</h2>
-          <p style={{ color: "#94a3b8", margin: "4px 0 0", fontSize: 14 }}>{crew.filter((e: any) => e.is_active).length} active / {crew.length} total</p>
+          <h2 style={{ color: "var(--ink-primary)", margin: 0, fontSize: 24, fontWeight: 800 }}>Crew</h2>
+          <p style={{ color: "var(--ink-muted)", margin: "4px 0 0", fontSize: 14, fontVariantNumeric: "tabular-nums" }}>{crew.filter((e: any) => e.is_active).length} active / {crew.length} total</p>
         </div>
         <Btn onClick={() => { setErr(""); setShowAdd(true); }}>+ Add Crew Member</Btn>
       </div>
       {err && !modalOpen && (
-        <div style={{ ...S.card, borderLeft: "4px solid #dc2626", marginBottom: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <p style={{ color: "#dc2626", margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{err}</p>
-          <button onClick={() => setErr("")} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
+        <div style={{ ...S.card, border: "1px solid var(--brand-border)", background: "var(--brand-tint)", marginBottom: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 12 }}>
+          <p style={{ color: "var(--brand-primary)", margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{err}</p>
+          <button onClick={() => setErr("")} style={{ background: "transparent", border: "none", color: "var(--ink-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
         </div>
       )}
 
       <Modal open={showAdd} onClose={() => setShowAdd(false)}>
-        <h3 style={{ color: "#1e293b", marginTop: 0, fontSize: 20, fontWeight: 700 }}>Add Crew Member</h3>
+        <h3 style={{ color: "var(--ink-primary)", marginTop: 0, fontSize: 20, fontWeight: 700 }}>Add Crew Member</h3>
         <div style={{ marginBottom: 14 }}>
           <label style={S.label}>Full Name</label>
-          <input value={nf.name} placeholder="e.g. Tim Larkin" onChange={(e) => setNf((p) => ({ ...p, name: e.target.value }))} style={S.input} />
+          <input className="dr-input" value={nf.name} placeholder="e.g. Tim Larkin" onChange={(e) => setNf((p) => ({ ...p, name: e.target.value }))} />
         </div>
         {pinInput(nf.pin, (v) => setNf((p) => ({ ...p, pin: v })))}
-        <p style={{ color: "#94a3b8", fontSize: 12, margin: "0 0 14px" }}>
+        <p style={{ color: "var(--ink-muted)", fontSize: 12, margin: "0 0 14px" }}>
           The last four digits of their phone number keeps it easy to remember. Adding a name that already exists resets that person&apos;s PIN and reactivates them.
         </p>
-        {err && <p style={{ color: "#dc2626", fontSize: 13, margin: "0 0 12px", fontWeight: 500 }}>{err}</p>}
+        {err && <p style={{ color: "var(--brand-primary)", fontSize: 13, margin: "0 0 12px", fontWeight: 500 }}>{err}</p>}
         <Btn onClick={add} disabled={busy} style={{ width: "100%" }}>{busy ? "Saving..." : "Add Crew Member"}</Btn>
       </Modal>
 
       <Modal open={resetFor !== null} onClose={() => { setResetFor(null); setResetPin(""); }}>
-        <h3 style={{ color: "#1e293b", marginTop: 0, fontSize: 20, fontWeight: 700 }}>Reset PIN</h3>
-        <p style={{ color: "#64748b", fontSize: 14, margin: "0 0 14px" }}>New PIN for <strong>{resetFor}</strong>. Their old PIN stops working immediately.</p>
+        <h3 style={{ color: "var(--ink-primary)", marginTop: 0, fontSize: 20, fontWeight: 700 }}>Reset PIN</h3>
+        <p style={{ color: "var(--ink-muted)", fontSize: 14, margin: "0 0 14px", overflowWrap: "anywhere" as const }}>New PIN for <strong>{resetFor}</strong>. Their old PIN stops working immediately.</p>
         {pinInput(resetPin, setResetPin)}
-        {err && <p style={{ color: "#dc2626", fontSize: 13, margin: "0 0 12px", fontWeight: 500 }}>{err}</p>}
+        {err && <p style={{ color: "var(--brand-primary)", fontSize: 13, margin: "0 0 12px", fontWeight: 500 }}>{err}</p>}
         <Btn onClick={resetSubmit} disabled={busy} style={{ width: "100%" }}>{busy ? "Saving..." : "Save New PIN"}</Btn>
       </Modal>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 10 }}>
         {crew.map((e: any) => (
-          <div key={e.name} style={{ ...S.card, opacity: e.is_active ? 1 : 0.55, transition: "all 0.2s" }}>
+          <div key={e.name} style={{ ...S.card, opacity: e.is_active ? 1 : 0.55, transition: "opacity 180ms var(--ease-out)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-              <div style={{ display: "flex", gap: 12, alignItems: "center", flex: 1 }}>
-                <div style={{ width: 40, height: 40, borderRadius: "50%", background: e.is_active ? "linear-gradient(135deg, #dc2626, #b91c1c)" : "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", color: e.is_active ? "#fff" : "#94a3b8", fontWeight: 700, flexShrink: 0 }}>{e.name[0]}</div>
-                <div>
-                  <p style={{ color: "#1e293b", margin: 0, fontWeight: 700 }}>{e.name}</p>
-                  <p style={{ color: "#94a3b8", margin: "2px 0 0", fontSize: 12 }}>
+              <div style={{ display: "flex", gap: 12, alignItems: "center", flex: 1, minWidth: 0 }}>
+                <div style={{ width: 40, height: 40, borderRadius: "50%", background: e.is_active ? "var(--brand-primary)" : "var(--surface-subtle)", display: "flex", alignItems: "center", justifyContent: "center", color: e.is_active ? "#fff" : "var(--ink-muted)", fontWeight: 700, flexShrink: 0 }}>{e.name[0]}</div>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 700, overflowWrap: "anywhere" as const }}>{e.name}</p>
+                  <p style={{ color: "var(--ink-muted)", margin: "2px 0 0", fontSize: 12, overflowWrap: "anywhere" as const }}>
                     Added {formatDate(e.created_at)}
-                    {onClock.has(e.name) && <span style={{ color: "#15803d", fontWeight: 700 }}> · On the clock</span>}
-                    {!e.is_active && <span style={{ color: "#b45309", fontWeight: 700 }}> · Inactive</span>}
+                    {onClock.has(e.name) && <span style={{ color: "var(--status-ok)", fontWeight: 700 }}> · On the clock</span>}
+                    {!e.is_active && <span style={{ color: "var(--status-warn)", fontWeight: 700 }}> · Inactive</span>}
                   </p>
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                 {e.is_active && (
-                  <button onClick={() => { setErr(""); setResetPin(""); setResetFor(e.name); }} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "6px 12px", color: "#475569", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>Reset PIN</button>
+                  <button onClick={() => { setErr(""); setResetPin(""); setResetFor(e.name); }} style={{ background: "var(--surface-subtle)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "6px 12px", color: "var(--ink-secondary)", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>Reset PIN</button>
                 )}
-                <button onClick={() => toggle(e.name, !e.is_active)} style={{ background: e.is_active ? "#fef2f2" : "#f0fdf4", border: "1px solid " + (e.is_active ? "#fecaca" : "#bbf7d0"), borderRadius: 8, padding: "6px 12px", color: e.is_active ? "#dc2626" : "#15803d", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>{e.is_active ? "Deactivate" : "Reactivate"}</button>
+                <button onClick={() => toggle(e.name, !e.is_active)} style={{ background: e.is_active ? "var(--brand-tint)" : "var(--status-ok-bg)", border: "1px solid " + (e.is_active ? "var(--brand-border)" : "var(--status-ok-border)"), borderRadius: 8, padding: "6px 12px", color: e.is_active ? "var(--brand-primary)" : "var(--status-ok)", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>{e.is_active ? "Deactivate" : "Reactivate"}</button>
               </div>
             </div>
           </div>
@@ -2038,10 +2037,10 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
     return (
       <button key={it.key} type="button" onClick={() => toggle(it.key)}
         style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 8, borderRadius: 10, cursor: "pointer", textAlign: "left" as const,
-          background: on ? "#f0fdf4" : "#f8fafc", border: "1px solid " + (on ? "#bbf7d0" : "#e2e8f0") }}>
+          background: on ? "var(--status-ok-bg)" : "var(--surface-subtle)", border: "1px solid " + (on ? "var(--status-ok-border)" : "var(--border-subtle)") }}>
         <span style={{ width: 24, height: 24, borderRadius: 7, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800,
-          background: on ? "#16a34a" : "#fff", border: "2px solid " + (on ? "#16a34a" : "#cbd5e1"), color: "#fff" }}>{on ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : null}</span>
-        <span style={{ fontSize: 14, color: "#1e293b", fontWeight: 500 }}>{it.label}</span>
+          background: on ? "var(--status-ok)" : "#fff", border: "2px solid " + (on ? "var(--status-ok)" : "var(--border-strong)"), color: "#fff" }}>{on ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : null}</span>
+        <span style={{ fontSize: 14, color: "var(--ink-primary)", fontWeight: 500, minWidth: 0, overflowWrap: "anywhere" as const }}>{it.label}</span>
       </button>
     );
   };
@@ -2049,8 +2048,8 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
   const header = (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 18 }}>
       <div>
-        <h2 style={{ color: "#1e293b", margin: 0, fontSize: 24, fontWeight: 800 }}>End of Day Checklist</h2>
-        <p style={{ color: "#94a3b8", margin: "4px 0 0", fontSize: 14 }}>Sign in and confirm each vehicle is cleaned and inspected.</p>
+        <h2 style={{ color: "var(--ink-primary)", margin: 0, fontSize: 24, fontWeight: 800 }}>End of Day Checklist</h2>
+        <p style={{ color: "var(--ink-muted)", margin: "4px 0 0", fontSize: 14 }}>Sign in and confirm each vehicle is cleaned and inspected.</p>
       </div>
       {showExport && <Btn variant="outline" onClick={() => setExportOpen(true)} style={{ padding: "8px 16px", fontSize: 13, flexShrink: 0 }}>Export to Excel</Btn>}
     </div>
@@ -2059,25 +2058,24 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
   const exportModal = (
     <Modal open={exportOpen} onClose={closeExport}>
       {!exportAuthed ? (
-        <div style={{ textAlign: "center" as const }}>
-          <div style={{ width: 52, height: 52, borderRadius: "50%", background: "linear-gradient(135deg, #f59e0b, #d97706)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px", fontSize: 22 }}><Lock size={16} strokeWidth={2} aria-hidden="true" /></div>
-          <h3 style={{ color: "#1e293b", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Manager Export</h3>
-          <p style={{ color: "#94a3b8", fontSize: 13, marginBottom: 18 }}>Enter manager PIN to download checklist history</p>
+        <div style={{ textAlign: "left" as const }}>
+          <h3 style={{ color: "var(--ink-primary)", margin: "0 0 4px", fontSize: 20, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}><Lock size={18} strokeWidth={2} aria-hidden="true" /> Manager Export</h3>
+          <p style={{ color: "var(--ink-muted)", fontSize: 13, marginBottom: 18 }}>Enter manager PIN to download checklist history</p>
           <PinPad value={mgrPin} onChange={onMgrPin} />
-          {mgrErr && <p style={{ color: "#dc2626", fontSize: 13, margin: "12px 0 0", fontWeight: 500 }}>{mgrErr}</p>}
+          {mgrErr && <p style={{ color: "var(--brand-primary)", fontSize: 13, margin: "12px 0 0", fontWeight: 500 }}>{mgrErr}</p>}
         </div>
       ) : (
         <>
-          <h3 style={{ color: "#1e293b", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Export Checklist History</h3>
-          <p style={{ color: "#94a3b8", fontSize: 13, marginBottom: 18 }}>Choose a pay period to download.</p>
+          <h3 style={{ color: "var(--ink-primary)", margin: "0 0 4px", fontSize: 20, fontWeight: 800 }}>Export Checklist History</h3>
+          <p style={{ color: "var(--ink-muted)", fontSize: 13, marginBottom: 18 }}>Choose a pay period to download.</p>
           <div style={{ marginBottom: 14 }}>
             <label style={S.label}>Pay Period</label>
-            <select value={periodIdx} onChange={(e) => setPeriodIdx(Number(e.target.value))} style={{ ...S.input, appearance: "none" as const }}>
+            <select className="dr-select" value={periodIdx} onChange={(e) => setPeriodIdx(Number(e.target.value))}>
               {periods.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
               <option value={-1}>All Time</option>
             </select>
           </div>
-          <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 16px" }}>{exportRows().length} checklist(s) in this period.</p>
+          <p style={{ color: "var(--ink-muted)", fontSize: 13, margin: "0 0 16px" }}>{exportRows().length} checklist(s) in this period.</p>
           <div style={{ display: "flex", gap: 10 }}>
             <Btn variant="success" onClick={exportExcel} disabled={exportRows().length === 0} style={{ flex: 1 }}>Download Excel</Btn>
             <Btn variant="ghost" onClick={closeExport} style={{ flex: 1 }}>Close</Btn>
@@ -2102,12 +2100,11 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
       <div style={{ maxWidth: 640, margin: "0 auto", width: "100%" }}>
         {header}
         <div style={{ ...S.card, textAlign: "center" as const, padding: 36 }}>
-          <div style={{ width: 56, height: 56, borderRadius: "50%", background: "linear-gradient(135deg, #16a34a, #15803d)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: 26, color: "#fff" }}><Check size={16} strokeWidth={2} aria-hidden="true" /></div>
-          <h3 style={{ color: "#1e293b", margin: "0 0 6px", fontSize: 20 }}>Checklist submitted</h3>
-          <p style={{ color: "#64748b", fontSize: 14, margin: "0 0 14px" }}>{emp.name} · {vehicle}</p>
+          <h3 style={{ color: "var(--ink-primary)", margin: "0 0 6px", fontSize: 20, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}><Check size={20} strokeWidth={2} aria-hidden="true" /> Checklist submitted</h3>
+          <p style={{ color: "var(--ink-muted)", fontSize: 14, margin: "0 0 14px", overflowWrap: "anywhere" as const }}>{emp.name} · {vehicle}</p>
           {photoStatus && (
-            <div style={{ background: photoStatus.type === 'ok' ? '#f0fdf4' : '#fef2f2', border: '1px solid ' + (photoStatus.type === 'ok' ? '#bbf7d0' : '#fecaca'), borderRadius: 10, padding: '10px 14px', margin: '0 auto 18px', display: 'inline-block', maxWidth: 480 }}>
-              <p style={{ margin: 0, color: photoStatus.type === 'ok' ? '#15803d' : '#dc2626', fontSize: 13, fontWeight: 600 }}>
+            <div style={{ background: photoStatus.type === 'ok' ? 'var(--status-ok-bg)' : 'var(--brand-tint)', border: '1px solid ' + (photoStatus.type === 'ok' ? 'var(--status-ok-border)' : 'var(--brand-border)'), borderRadius: 10, padding: '10px 14px', margin: '0 auto 18px', display: 'inline-block', maxWidth: 480 }}>
+              <p style={{ margin: 0, color: photoStatus.type === 'ok' ? 'var(--status-ok)' : 'var(--brand-primary)', fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" as const }}>
                 {photoStatus.text}
               </p>
             </div>
@@ -2117,19 +2114,18 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
             <Btn variant="success" onClick={resetForm}>Submit Another Vehicle</Btn>
             <Btn variant="ghost" onClick={() => { resetForm(); setEmp(null); }}>Done</Btn>
           </div>
-        </div>
-        {exportModal}
       </div>
-    );
-  }
+    </div>
+  );
+}
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", width: "100%" }}>
       {header}
       <div style={{ ...S.card, marginBottom: 12, display: "flex", alignItems: "center", gap: 12 }}>
-        <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #dc2626, #b91c1c)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700 }}>{emp.name[0]}</div>
-        <div style={{ flex: 1 }}><p style={{ color: "#1e293b", margin: 0, fontWeight: 600 }}>{emp.name}</p><p style={{ color: "#94a3b8", margin: 0, fontSize: 12 }}>Completing end of day checklist</p></div>
-        <button onClick={() => { resetForm(); setEmp(null); }} style={{ background: "#f1f5f9", border: "1px solid #e2e8f0", borderRadius: 8, padding: "6px 12px", color: "#475569", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>Switch user</button>
+        <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--brand-primary)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, flexShrink: 0 }}>{emp.name[0]}</div>
+        <div style={{ flex: 1, minWidth: 0 }}><p style={{ color: "var(--ink-primary)", margin: 0, fontWeight: 600, overflowWrap: "anywhere" as const }}>{emp.name}</p><p style={{ color: "var(--ink-muted)", margin: 0, fontSize: 12 }}>Completing end of day checklist</p></div>
+        <button onClick={() => { resetForm(); setEmp(null); }} style={{ background: "var(--surface-subtle)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "6px 12px", color: "var(--ink-secondary)", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>Switch user</button>
       </div>
 
       <div style={{ ...S.card, marginBottom: 12 }}>
@@ -2138,33 +2134,33 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
       </div>
 
       <div style={{ ...S.card, marginBottom: 12 }}>
-        <h3 style={{ color: "#1e293b", margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}><Truck size={16} strokeWidth={2} aria-hidden="true" /> Truck Inspection</h3>
+        <h3 style={{ color: "var(--ink-primary)", margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}><Truck size={16} strokeWidth={2} aria-hidden="true" /> Truck Inspection</h3>
         <Select label="Check if truck needs gas - how much is in the truck?" placeholder="Select gas level" value={gas} onChange={(e: any) => setGas(e.target.value)}
           options={GAS_LEVELS.map((g) => ({ value: g, label: g }))} />
         {EOD_TRUCK_ITEMS.map(checkRow)}
       </div>
 
       <div style={{ ...S.card, marginBottom: 12 }}>
-        <h3 style={{ color: "#1e293b", margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}><Wrench size={16} strokeWidth={2} aria-hidden="true" /> Equipment Inspection</h3>
+        <h3 style={{ color: "var(--ink-primary)", margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}><Wrench size={16} strokeWidth={2} aria-hidden="true" /> Equipment Inspection</h3>
         {EOD_EQUIP_ITEMS.map(checkRow)}
         <div style={{ marginTop: 6 }}>
           <label style={S.label}>Make note of broken / damaged equipment</label>
-          <textarea value={broken} onChange={(e) => setBroken(e.target.value)} rows={3}
+          <textarea className="dr-input" value={broken} onChange={(e) => setBroken(e.target.value)} rows={3}
             placeholder="Anything broken or damaged? Leave blank if all good."
-            style={{ ...S.input, resize: "vertical" as const, fontFamily: "inherit" }} />
+            style={{ resize: "vertical" as const, fontFamily: "inherit", overflowWrap: "anywhere" as const }} />
         </div>
         <div style={{ marginTop: 12 }}>
           <label style={S.label}>Photos of broken / damaged equipment (optional)</label>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
             <button type="button" onClick={() => cameraRef.current?.click()}
-              style={{ padding: "14px 10px", borderRadius: 12, border: "2px dashed #d1d5db", background: "#fafbfc", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 5 }}>
+              style={{ padding: "14px 10px", borderRadius: 12, border: "2px dashed var(--border-strong)", background: "var(--surface-subtle)", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 5 }}>
               <span style={{ fontSize: 22 }}><Camera size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span style={{ color: "#1e293b", fontSize: 13, fontWeight: 600 }}>Take Photo</span>
+              <span style={{ color: "var(--ink-primary)", fontSize: 13, fontWeight: 600 }}>Take Photo</span>
             </button>
             <button type="button" onClick={() => galleryRef.current?.click()}
-              style={{ padding: "14px 10px", borderRadius: 12, border: "2px dashed #d1d5db", background: "#fafbfc", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 5 }}>
+              style={{ padding: "14px 10px", borderRadius: 12, border: "2px dashed var(--border-strong)", background: "var(--surface-subtle)", cursor: "pointer", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 5 }}>
               <span style={{ fontSize: 22 }}><ImageIcon size={16} strokeWidth={2} aria-hidden="true" /></span>
-              <span style={{ color: "#1e293b", fontSize: 13, fontWeight: 600 }}>Choose from Gallery</span>
+              <span style={{ color: "var(--ink-primary)", fontSize: 13, fontWeight: 600 }}>Choose from Gallery</span>
             </button>
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { addPhotos(e.target.files); if (cameraRef.current) cameraRef.current.value = ""; }} />
             <input ref={galleryRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => { addPhotos(e.target.files); if (galleryRef.current) galleryRef.current.value = ""; }} />
@@ -2172,7 +2168,7 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
           {brokenPhotos.length > 0 && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 8 }}>
               {brokenPhotos.map((p: any, i: number) => (
-                <div key={i} style={{ position: "relative" as const, borderRadius: 8, overflow: "hidden", border: "1px solid #e5e7eb", aspectRatio: "1" }}>
+                <div key={i} style={{ position: "relative" as const, borderRadius: 8, overflow: "hidden", border: "1px solid var(--border-subtle)", aspectRatio: "1" }}>
                   <img src={p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                   <button type="button" onClick={() => removePhoto(i)}
                     style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: "50%", background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", cursor: "pointer", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>×</button>
@@ -2181,16 +2177,16 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
             </div>
           )}
           {brokenPhotos.length > 0 && vehicle && (
-            <p style={{ color: "#94a3b8", margin: "8px 0 0", fontSize: 11 }}>
-              Will save to <strong style={{ color: "#475569" }}>Broken/Damaged Equipment/</strong> as <strong style={{ color: "#475569" }}>{vehicle.replace(/\//g, "-")}_{emp.name.replace(/\//g, "-")}_{formatDateFile(new Date())}.jpg</strong>
+            <p style={{ color: "var(--ink-muted)", margin: "8px 0 0", fontSize: 12, overflowWrap: "anywhere" as const }}>
+              Will save to <strong style={{ color: "var(--ink-secondary)" }}>Broken/Damaged Equipment/</strong> as <strong style={{ color: "var(--ink-secondary)" }}>{vehicle.replace(/\//g, "-")}_{emp.name.replace(/\//g, "-")}_{formatDateFile(new Date())}.jpg</strong>
             </p>
           )}
         </div>
       </div>
 
       {err && (
-        <div style={{ ...S.card, borderLeft: "4px solid #dc2626", marginBottom: 12, padding: "12px 16px" }}>
-          <p style={{ color: "#dc2626", margin: 0, fontSize: 13, fontWeight: 600 }}>{err}</p>
+        <div style={{ ...S.card, border: "1px solid var(--brand-border)", background: "var(--brand-tint)", marginBottom: 12, padding: "12px 16px" }}>
+          <p style={{ color: "var(--brand-primary)", margin: 0, fontSize: 13, fontWeight: 600 }}>{err}</p>
         </div>
       )}
 
@@ -2422,59 +2418,55 @@ export default function App() {
 
   if (dbLoading) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f5f6fa" }}>
-        <p style={{ color: "#94a3b8", fontSize: 16 }}>Loading...</p>
+      <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--surface-canvas)" }}>
+        <p style={{ color: "var(--ink-muted)", fontSize: 16 }}>Loading...</p>
       </div>
     );
   }
 
   return (
     <RosterContext.Provider value={roster}>
-    <div style={{ minHeight: "100vh", background: "#fafafa", color: "#18181b", fontFamily: "var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+    <div style={{ minHeight: "100dvh", background: "var(--surface-canvas)", color: "var(--ink-primary)", fontFamily: "var(--font-barlow), system-ui, sans-serif" }}>
       {loadError && (
-        <div style={{ background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "10px 24px", color: "#991b1b", fontSize: 13, fontWeight: 600 }}>
+        <div style={{ background: "var(--brand-tint)", borderBottom: "1px solid var(--brand-border)", padding: "10px 16px", color: "var(--brand-primary)", fontSize: 13, fontWeight: 600 }}>
           {loadError}
         </div>
       )}
-      <div style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(255,255,255,0.85)", backdropFilter: "saturate(180%) blur(12px)", borderBottom: "1px solid #e4e4e7", padding: "12px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <img src="/logo.png" alt="Dean Ryans Landscape / Property Maintenance" style={{ height: 40, width: "auto", display: "block" }} />
-          <div>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#1e293b" }}>Dean Ryans</h1>
-            <p style={{ margin: 0, fontSize: 10, color: "#94a3b8", letterSpacing: 1.5, fontWeight: 600 }}>LANDSCAPE / PROPERTY MAINTENANCE</p>
+      <header style={{ position: "sticky", top: 0, zIndex: 50, background: "var(--surface-panel)", borderBottom: "1px solid var(--border-subtle)", paddingTop: "env(safe-area-inset-top)" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", width: "100%", padding: "10px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, boxSizing: "border-box" as const }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <img src="/logo.png" alt="Dean Ryans Landscape / Property Maintenance" style={{ height: 36, width: "auto", display: "block", flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--ink-primary)", lineHeight: 1.2, whiteSpace: "nowrap" as const }}>Dean Ryans</h1>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.2, whiteSpace: "nowrap" as const }}>Crew Time Clock</p>
+            </div>
           </div>
+          {managerMode ? (
+            <button onClick={exitManagerMode} className="dr-header-btn" style={{ border: "1px solid var(--border-strong)", flexShrink: 0 }}>
+              Exit Manager
+            </button>
+          ) : (
+            <button onClick={enterManagerMode} className="dr-header-btn" style={{ background: "var(--ink-primary)", border: "1px solid var(--ink-primary)", color: "#FFFFFF", flexShrink: 0 }}>
+              Manager
+            </button>
+          )}
         </div>
-        {managerMode ? (
-          <button onClick={exitManagerMode}
-            style={{ background: "transparent", border: "2px solid #dc2626", borderRadius: 10, padding: "9px 16px", color: "#dc2626", cursor: "pointer", fontSize: 13, fontWeight: 700, letterSpacing: 0.5, flexShrink: 0 }}>
-            Back
-          </button>
-        ) : (
-          <button onClick={enterManagerMode}
-            style={{ background: "linear-gradient(135deg, #dc2626, #b91c1c)", border: "none", borderRadius: 10, padding: "10px 18px", color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700, letterSpacing: 0.5, flexShrink: 0, boxShadow: "0 2px 8px rgba(220,38,38,0.35)" }}>
-            Manager
-          </button>
-        )}
-      </div>
+      </header>
       {/* No tab bar on the manager PIN screen: the tabs it would show are the
           ones the PIN is protecting. */}
       {(!managerMode || managerAuth) && (
-        <nav aria-label="Sections" style={{ background: "#fff", borderBottom: "1px solid #e4e4e7", display: "flex", overflowX: "auto" as const, padding: "0 8px" }}>
-          {tabs.map((t, i) => (
-            <button key={t.label} onClick={() => setPage(i)} style={{
-              flex: "1 0 auto", minHeight: 56, padding: "10px 14px", background: "transparent", border: "none",
-              borderBottom: page === i ? "2px solid #dc2626" : "2px solid transparent",
-              color: page === i ? "#18181b" : "#71717a", cursor: "pointer", fontSize: 12, fontWeight: 700,
-              display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 3,
-              whiteSpace: "nowrap" as const, minWidth: 72
-            }}>
-              <t.icon size={18} strokeWidth={2} aria-hidden="true" />
-              <span>{t.label}</span>
-            </button>
-          ))}
+        <nav aria-label="Sections" style={{ background: "var(--surface-panel)", borderBottom: "1px solid var(--border-subtle)" }}>
+          <div style={{ maxWidth: 1200, margin: "0 auto", width: "100%", display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", overflowX: "auto" as const, boxSizing: "border-box" as const }}>
+            {tabs.map((t, i) => (
+              <button key={t.label} onClick={() => setPage(i)} aria-current={page === i ? "page" : undefined} className={page === i ? "dr-tab is-active" : "dr-tab"} style={{ minHeight: 40, fontSize: 14, whiteSpace: "nowrap" as const, flex: "0 0 auto" }}>
+                <t.icon size={17} strokeWidth={2} aria-hidden="true" />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
         </nav>
       )}
-      <main style={{ padding: "20px 16px 48px", width: "100%", maxWidth: 1280, margin: "0 auto", boxSizing: "border-box" as const }}>
+      <main style={{ padding: "20px 16px max(48px, env(safe-area-inset-bottom))", width: "100%", maxWidth: 1200, margin: "0 auto", boxSizing: "border-box" as const }}>
         {!managerMode && page === 0 && <ClockPage sites={sites} activeClocks={activeClocks} onClockIn={onClockIn} onClockOut={onClockOut} history={history} onAuth={loadData} />}
         {!managerMode && page === 1 && <PhotoPage sites={sites} />}
         {!managerMode && page === 2 && <EODChecklist checklists={eodChecklists} onSubmitChecklist={onSubmitChecklist} onExportAuthed={loadEod} />}
