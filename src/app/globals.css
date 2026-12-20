@@ -296,8 +296,6 @@
     color: var(--ink-primary);
     background-color: var(--surface-panel);
     border: 1px solid var(--border-subtle);
-    border-bottom-width: 2px;
-    border-bottom-color: var(--border-strong);
     border-radius: 10px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -328,7 +326,6 @@
     color: var(--brand-primary);
     background-color: var(--brand-tint);
     border-color: var(--brand-border);
-    border-bottom-color: var(--brand-border);
   }
 
   .dr-pin-slot {
