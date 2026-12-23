@@ -2,8 +2,11 @@
 import ExcelJS from 'exceljs';
 import { useState, useEffect, useCallback, useRef, createContext, useContext } from "react";
 import { api, getFix } from '@/lib/api';
-import { Activity, AlertTriangle, CalendarRange, Camera, Check, ClipboardCheck, Clock, Coffee, Delete, Image as ImageIcon, LayoutDashboard, Lock, MapPin, Pencil, Truck, User, Users, Wrench, X } from 'lucide-react';
+import { AlertTriangle, Camera, Check, Clock, Coffee, Delete, Image as ImageIcon, Lock, MapPin, Pencil, Truck, User, Wrench, X } from 'lucide-react';
 import AdminDashboard from '@/components/admin-dashboard';
+import { AdminShell } from '@/components/admin-shell';
+import { BottomNav } from '@/components/bottom-nav';
+import { ProfilePage } from '@/components/profile-page';
 
 /**
  * The employee roster and PINs used to live here as module constants - in a
@@ -374,9 +377,9 @@ function PinEntry({ title, subtitle, onVerify, employees, type = "employee" }: a
   );
 }
 
-function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth }: any) {
+function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth, initialEmp, onSessionEnd }: any) {
   const { employees: rosterNames, managers: managerNames } = useRoster();
-  const [emp, setEmp] = useState<any>(null);
+  const [emp, setEmp] = useState<any>(initialEmp ?? null);
   const [site, setSite] = useState("");
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
   const [msg, setMsg] = useState<any>(null);
@@ -432,7 +435,7 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
       return;
     }
     setMsg({ type: "success", text: emp.name + " clocked in at " + s.name });
-    setTimeout(() => { setLoading(false); setEmp(null); setSite(""); setGeoStatus(null); setMsg(null); }, 2500);
+    setTimeout(() => { setLoading(false); setEmp(null); onSessionEnd?.(); setSite(""); setGeoStatus(null); setMsg(null); }, 2500);
   };
 
   const clockOut = async () => {
@@ -451,7 +454,7 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
         : ` at ${res.clockOutSiteName}`
       : "";
     setMsg({ type: "success", text: emp.name + " clocked out" + outSite + " - " + res.hours + "h (30min lunch deducted)" });
-    setTimeout(() => { setLoading(false); setEmp(null); setMsg(null); }, 2500);
+    setTimeout(() => { setLoading(false); setEmp(null); onSessionEnd?.(); setMsg(null); }, 2500);
   };
 
   // On PIN verification, refetch immediately. The app's first loadData() ran
@@ -611,7 +614,7 @@ function ClockPage({ sites, activeClocks, onClockIn, onClockOut, history, onAuth
               </p>
             </div>
             <Btn variant="outline" onClick={() => setShowHistory(true)} style={{ width: "100%", marginTop: 10 }}>View My Time Cards ({myHistory.length})</Btn>
-            <Btn variant="ghost" onClick={() => { setEmp(null); setMsg(null); }} style={{ width: "100%", marginTop: 8 }}>Back</Btn>
+            <Btn variant="ghost" onClick={() => { setEmp(null); onSessionEnd?.(); setMsg(null); }} style={{ width: "100%", marginTop: 8 }}>Back</Btn>
           </>
         )}
       </div>
@@ -804,7 +807,7 @@ function ActiveBoard({ activeClocks, history, managerAuth, setManagerAuth }: any
       </div>
 
       {/* Title */}
-      <h2 style={{ color: DARK_GREEN, margin: "0 0 16px", fontSize: 22, fontWeight: 800 }}>Active Board</h2>
+      <h2 style={{ color: "var(--ink-primary)", margin: "0 0 16px", fontSize: 24, fontWeight: 800 }}>Active Board</h2>
 
       {/* Stat cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 20 }}>
@@ -1578,7 +1581,7 @@ function PayPeriod({ history, sites, onApprove, onReject, onEditEntry, onCreateE
   );
 }
 
-function JobSites({ sites, onAddSite, onToggleSite, onRemoveSite, managerAuth, setManagerAuth }: any) {
+function JobSites({ sites, onAddSite, onToggleSite, onRemoveSite, managerAuth, setManagerAuth, search = "" }: any) {
   const [showAdd, setShowAdd] = useState(false);
   const [nf, setNf] = useState({ name: "", address: "", lat: "", lng: "" });
   const [err, setErr] = useState("");
@@ -1676,7 +1679,7 @@ function JobSites({ sites, onAddSite, onToggleSite, onRemoveSite, managerAuth, s
         </Btn>
       </Modal>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 10 }}>
-        {sites.map((s: any) => (
+        {sites.filter((s: any) => (s.name || "").toLowerCase().includes(search.trim().toLowerCase())).map((s: any) => (
           <div key={s.id} style={{ ...S.card, opacity: s.active ? 1 : 0.55, transition: "opacity 180ms var(--ease-out)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
               <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flex: 1, minWidth: 0 }}>
@@ -1699,7 +1702,7 @@ function JobSites({ sites, onAddSite, onToggleSite, onRemoveSite, managerAuth, s
   );
 }
 
-function CrewPage({ managerAuth, setManagerAuth, activeClocks, onCrewChanged }: any) {
+function CrewPage({ managerAuth, setManagerAuth, activeClocks, onCrewChanged, search = "" }: any) {
   const [crew, setCrew] = useState<any[]>([]);
   const [err, setErr] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -1799,8 +1802,8 @@ function CrewPage({ managerAuth, setManagerAuth, activeClocks, onCrewChanged }: 
         <Btn onClick={resetSubmit} disabled={busy} style={{ width: "100%" }}>{busy ? "Saving..." : "Save New PIN"}</Btn>
       </Modal>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 10 }}>
-        {crew.map((e: any) => (
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 400px), 1fr))", gap: 10 }}>
+        {crew.filter((e: any) => (e.name || "").toLowerCase().includes(search.trim().toLowerCase())).map((e: any) => (
           <div key={e.name} style={{ ...S.card, opacity: e.is_active ? 1 : 0.55, transition: "opacity 180ms var(--ease-out)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
               <div style={{ display: "flex", gap: 12, alignItems: "center", flex: 1, minWidth: 0 }}>
@@ -2198,6 +2201,24 @@ function EODChecklist({ checklists, onSubmitChecklist, onExportAuthed, showExpor
   );
 }
 
+// Totals for the period in progress stay hidden from employees until it closes.
+function closedPeriods(history: any[], name: string) {
+  const current = getCurrentPayPeriod().label;
+  const rows: { label: string; hours: number }[] = [];
+  history
+    .filter((h: any) => h.employee === name)
+    .slice()
+    .sort((a: any, b: any) => new Date(b.clockIn).getTime() - new Date(a.clockIn).getTime())
+    .forEach((h: any) => {
+      const label = getPayPeriod(new Date(h.clockIn)).label;
+      if (label === current) return;
+      let row = rows.find((r) => r.label === label);
+      if (!row) { row = { label, hours: 0 }; rows.push(row); }
+      if (h.status !== "rejected") row.hours += Number(h.hours) || 0;
+    });
+  return rows;
+}
+
 export default function App() {
   const [page, setPage] = useState(0);
   // The crew view (Clock In/Out, Photos, End of Day) and the manager view
@@ -2211,6 +2232,15 @@ export default function App() {
   const [eodChecklists, setEodChecklists] = useState<any[]>([]);
   const [managerAuth, setManagerAuth] = useState(false);
   const [dbLoading, setDbLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  // Set only after a server verified PIN on the Profile tab. It expires with the
+  // 15 minute employee session and ends after a clock punch.
+  const [profileEmp, setProfileEmp] = useState<{ name: string } | null>(null);
+  useEffect(() => {
+    if (!profileEmp) return;
+    const id = setTimeout(() => setProfileEmp(null), 15 * 60 * 1000);
+    return () => clearTimeout(id);
+  }, [profileEmp]);
   const [loadError, setLoadError] = useState("");
   const [roster, setRoster] = useState<{ employees: string[]; managers: string[] }>({
     employees: [],
@@ -2287,8 +2317,9 @@ export default function App() {
 
   // Leaving manager mode drops manager state; the cookie still expires on its
   // own, but this keeps the behaviour of re-prompting on the way back in.
-  const enterManagerMode = () => { setManagerMode(true); setPage(0); };
-  const exitManagerMode = () => { setManagerMode(false); setManagerAuth(false); setPage(0); };
+  const enterManagerMode = () => { setManagerMode(true); setPage(0); setProfileEmp(null); setSearch(""); window.scrollTo(0, 0); };
+  const exitManagerMode = () => { setManagerMode(false); setManagerAuth(false); setPage(0); setSearch(""); window.scrollTo(0, 0); };
+  const goToPage = (next: number) => { setPage(next); window.scrollTo(0, 0); };
 
   const onSubmitChecklist = async (payload: any) => {
     const res = await api<{ checklist: any }>('/api/eod', { body: payload });
@@ -2399,22 +2430,6 @@ export default function App() {
     return {};
   };
 
-  // Glyphs, not words: the label already says "Clock In/Out", so an icon slot
-  // reading "Clock" above it just looks like a rendering fault.
-  const crewTabs = [
-    { icon: Clock, label: "Clock In/Out" },
-    { icon: Camera, label: "Photos" },
-    { icon: ClipboardCheck, label: "End of Day" },
-  ];
-  const managerTabs = [
-    { icon: LayoutDashboard, label: "Dashboard" },
-    { icon: Activity, label: "Active Board" },
-    { icon: CalendarRange, label: "Pay Period" },
-    { icon: Users, label: "Crew" },
-    { icon: MapPin, label: "Job Sites" },
-    { icon: ClipboardCheck, label: "End of Day" },
-  ];
-  const tabs = managerMode ? managerTabs : crewTabs;
 
   if (dbLoading) {
     return (
@@ -2432,54 +2447,59 @@ export default function App() {
           {loadError}
         </div>
       )}
-      <header style={{ position: "sticky", top: 0, zIndex: 50, background: "var(--surface-panel)", borderBottom: "1px solid var(--border-subtle)", paddingTop: "env(safe-area-inset-top)" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", width: "100%", padding: "10px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, boxSizing: "border-box" as const }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-            <img src="/logo.png" alt="Dean Ryans Landscape / Property Maintenance" style={{ height: 36, width: "auto", display: "block", flexShrink: 0 }} />
-            <div style={{ minWidth: 0 }}>
-              <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--ink-primary)", lineHeight: 1.2, whiteSpace: "nowrap" as const }}>Dean Ryans</h1>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.2, whiteSpace: "nowrap" as const }}>Crew Time Clock</p>
+      {managerMode && managerAuth ? (
+        <AdminShell page={page} onPage={(n) => { setPage(n); setSearch(""); }} onExit={exitManagerMode} search={search} onSearch={setSearch}>
+          {page === 0 && <AdminDashboard activeClocks={activeClocks} history={history} sites={sites} search={search} onViewAll={() => goToPage(2)} />}
+          {page === 1 && <ActiveBoard activeClocks={activeClocks} history={history} managerAuth={managerAuth} setManagerAuth={setManagerAuth} />}
+          {page === 2 && <PayPeriod history={history} sites={sites} onApprove={onApprove} onReject={onReject} onEditEntry={onEditEntry} onCreateEntry={onCreateEntry} managerAuth={managerAuth} setManagerAuth={setManagerAuth} />}
+          {page === 3 && <CrewPage managerAuth={managerAuth} setManagerAuth={setManagerAuth} activeClocks={activeClocks} onCrewChanged={refreshRoster} search={search} />}
+          {page === 4 && <JobSites sites={sites} onAddSite={onAddSite} onToggleSite={onToggleSite} onRemoveSite={onRemoveSite} managerAuth={managerAuth} setManagerAuth={setManagerAuth} search={search} />}
+          {page === 5 && <EODChecklist checklists={eodChecklists} onSubmitChecklist={onSubmitChecklist} onExportAuthed={loadEod} showExport />}
+        </AdminShell>
+      ) : !managerMode && page === 3 ? (
+        <ProfilePage
+          employee={profileEmp}
+          active={activeClocks}
+          history={history}
+          periods={profileEmp ? closedPeriods(history, profileEmp.name) : []}
+          signInSlot={<PinEntry title="Sign in" subtitle="Select your name and enter your PIN to see your shifts" employees={roster.employees} onVerify={(e: any) => { setProfileEmp(e); loadData(); }} />}
+          onNavigate={(target) => goToPage(target === "clock" ? 0 : target === "photos" ? 1 : 2)}
+          onSwitchEmployee={() => { setProfileEmp(null); window.scrollTo(0, 0); }}
+          onManager={enterManagerMode}
+        />
+      ) : (
+        <>
+          <header style={{ position: "sticky", top: 0, zIndex: 50, background: "var(--surface-panel)", borderBottom: "1px solid var(--border-subtle)", paddingTop: "env(safe-area-inset-top)" }}>
+            <div style={{ maxWidth: 640, margin: "0 auto", width: "100%", padding: "10px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, boxSizing: "border-box" as const }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                <img src="/logo.png" alt="Dean Ryans Landscape / Property Maintenance" style={{ height: 36, width: "auto", display: "block", flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--ink-primary)", lineHeight: 1.2, whiteSpace: "nowrap" as const }}>Dean Ryans</h1>
+                  <p style={{ margin: 0, fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.2, whiteSpace: "nowrap" as const }}>Crew Time Clock</p>
+                </div>
+              </div>
+              {managerMode ? (
+                <button onClick={exitManagerMode} className="dr-header-btn" style={{ border: "1px solid var(--border-strong)", flexShrink: 0 }}>
+                  Exit Manager
+                </button>
+              ) : (
+                <button onClick={enterManagerMode} className="dr-header-btn" style={{ background: "var(--ink-primary)", border: "1px solid var(--ink-primary)", color: "#FFFFFF", flexShrink: 0 }}>
+                  Manager
+                </button>
+              )}
             </div>
-          </div>
-          {managerMode ? (
-            <button onClick={exitManagerMode} className="dr-header-btn" style={{ border: "1px solid var(--border-strong)", flexShrink: 0 }}>
-              Exit Manager
-            </button>
-          ) : (
-            <button onClick={enterManagerMode} className="dr-header-btn" style={{ background: "var(--ink-primary)", border: "1px solid var(--ink-primary)", color: "#FFFFFF", flexShrink: 0 }}>
-              Manager
-            </button>
-          )}
-        </div>
-      </header>
-      {/* No tab bar on the manager PIN screen: the tabs it would show are the
-          ones the PIN is protecting. */}
-      {(!managerMode || managerAuth) && (
-        <nav aria-label="Sections" style={{ background: "var(--surface-panel)", borderBottom: "1px solid var(--border-subtle)" }}>
-          <div style={{ maxWidth: 1200, margin: "0 auto", width: "100%", display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", overflowX: "auto" as const, boxSizing: "border-box" as const }}>
-            {tabs.map((t, i) => (
-              <button key={t.label} onClick={() => setPage(i)} aria-current={page === i ? "page" : undefined} className={page === i ? "dr-tab is-active" : "dr-tab"} style={{ minHeight: 40, fontSize: 14, whiteSpace: "nowrap" as const, flex: "0 0 auto" }}>
-                <t.icon size={17} strokeWidth={2} aria-hidden="true" />
-                <span>{t.label}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
+          </header>
+          <main style={{ padding: "20px 16px calc(112px + env(safe-area-inset-bottom))", width: "100%", maxWidth: 1200, margin: "0 auto", boxSizing: "border-box" as const }}>
+            {!managerMode && page === 0 && <ClockPage sites={sites} activeClocks={activeClocks} onClockIn={onClockIn} onClockOut={onClockOut} history={history} onAuth={loadData} initialEmp={profileEmp} onSessionEnd={() => setProfileEmp(null)} />}
+            {!managerMode && page === 1 && <PhotoPage sites={sites} />}
+            {!managerMode && page === 2 && <EODChecklist checklists={eodChecklists} onSubmitChecklist={onSubmitChecklist} onExportAuthed={loadEod} />}
+            {managerMode && !managerAuth && (
+              <PinEntry title="Manager" subtitle="Enter the manager PIN to continue" type="manager" onVerify={() => setManagerAuth(true)} employees={[]} />
+            )}
+          </main>
+        </>
       )}
-      <main style={{ padding: "20px 16px max(48px, env(safe-area-inset-bottom))", width: "100%", maxWidth: 1200, margin: "0 auto", boxSizing: "border-box" as const }}>
-        {!managerMode && page === 0 && <ClockPage sites={sites} activeClocks={activeClocks} onClockIn={onClockIn} onClockOut={onClockOut} history={history} onAuth={loadData} />}
-        {!managerMode && page === 1 && <PhotoPage sites={sites} />}
-        {!managerMode && page === 2 && <EODChecklist checklists={eodChecklists} onSubmitChecklist={onSubmitChecklist} onExportAuthed={loadEod} />}
-        {managerMode && !managerAuth && (
-          <PinEntry title="Manager" subtitle="Enter the manager PIN to continue" type="manager" onVerify={() => setManagerAuth(true)} employees={[]} />
-        )}
-        {managerMode && managerAuth && page === 0 && <AdminDashboard activeClocks={activeClocks} history={history} sites={sites} />}
-        {managerMode && managerAuth && page === 1 && <ActiveBoard activeClocks={activeClocks} history={history} managerAuth={managerAuth} setManagerAuth={setManagerAuth} />}
-        {managerMode && managerAuth && page === 2 && <PayPeriod history={history} sites={sites} onApprove={onApprove} onReject={onReject} onEditEntry={onEditEntry} onCreateEntry={onCreateEntry} managerAuth={managerAuth} setManagerAuth={setManagerAuth} />}
-        {managerMode && managerAuth && page === 3 && <CrewPage managerAuth={managerAuth} setManagerAuth={setManagerAuth} activeClocks={activeClocks} onCrewChanged={refreshRoster} />}
-        {managerMode && managerAuth && page === 4 && <JobSites sites={sites} onAddSite={onAddSite} onToggleSite={onToggleSite} onRemoveSite={onRemoveSite} managerAuth={managerAuth} setManagerAuth={setManagerAuth} />}
-        {managerMode && managerAuth && page === 5 && <EODChecklist checklists={eodChecklists} onSubmitChecklist={onSubmitChecklist} onExportAuthed={loadEod} showExport />}
-      </main>
+      {!managerMode && <BottomNav page={page} onPage={goToPage} />}
     </div>
     </RosterContext.Provider>
   );
