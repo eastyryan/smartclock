@@ -1,31 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
+  ArrowDownRight,
+  ArrowUpRight,
   CalendarDays,
   Clock,
+  MapPin,
   UserCheck,
   Users,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import "./admin-dashboard.css";
 
 type Entry = {
   id: string;
@@ -48,15 +41,55 @@ type CrewMember = {
 
 type CrewResponse = { crew: CrewMember[] };
 
+type ActivityStatus = "On site" | "Completed" | "Pending" | "Rejected";
+
 type Activity = {
   key: string;
   kind: "in" | "out";
   employee: string;
   site: string;
   at: number;
+  status: ActivityStatus;
+  hours: number | null;
+  live: boolean;
 };
 
+type ActivityFilter = "all" | "in" | "out" | "pending";
+
+type ChartSegment = {
+  site: string;
+  hours: number;
+  color: string;
+};
+
+type Tone = { bg: string; fg: string };
+type BarTone = { fill: string; cap: string };
+
 const HOUR_MS = 3.6e6;
+const TICK_COUNT = 36;
+const SITE_COLORS = ["#B91C1C", "#F59E0B", "#3B82F6"];
+const OTHER_COLOR = "#9CA3AF";
+const OVER_COLOR: BarTone = { fill: "#F59E0B", cap: "#B45309" };
+const WEEK_COLORS: BarTone[] = [
+  { fill: "#B91C1C", cap: "#7F1212" },
+  { fill: "#3B82F6", cap: "#1D4ED8" },
+  { fill: "#15803D", cap: "#0F5C2C" },
+  { fill: "#9CA3AF", cap: "#6B7280" },
+];
+const AVATAR_TONES: Tone[] = [
+  { bg: "#FEE2E2", fg: "#991B1B" },
+  { bg: "#FEF3C7", fg: "#92400E" },
+  { bg: "#DBEAFE", fg: "#1D4ED8" },
+  { bg: "#DCFCE7", fg: "#166534" },
+  { bg: "#CCFBF1", fg: "#115E59" },
+  { bg: "#FCE7F3", fg: "#9D174D" },
+];
+const ACTIVITY_FILTERS: { value: ActivityFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "in", label: "Clock In" },
+  { value: "out", label: "Clock Out" },
+  { value: "pending", label: "Pending" },
+];
 
 function toTime(value: string): number {
   return new Date(value).getTime();
@@ -107,16 +140,6 @@ function formatHours(value: number): string {
   return value.toFixed(1);
 }
 
-function formatClockTime(value: string): string {
-  const time = toTime(value);
-  if (!Number.isFinite(time)) return "--";
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(time));
-}
-
 function formatElapsed(milliseconds: number): string {
   const totalMinutes = Math.max(0, Math.floor(milliseconds / 60000));
   const hours = Math.floor(totalMinutes / 60);
@@ -125,17 +148,21 @@ function formatElapsed(milliseconds: number): string {
   return `${hours}h ${minutes}m`;
 }
 
-function formatRelative(at: number, now: number): string {
-  const diff = Math.max(0, now - at);
-  const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+function formatTimestamp(at: number): string {
+  if (!Number.isFinite(at)) return "--";
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
   }).format(new Date(at));
+}
+
+function formatAxisValue(value: number): string {
+  if (Number.isInteger(value)) return `${value}h`;
+  if (Math.abs(value) < 1) return `${Number(value.toFixed(2))}h`;
+  return `${Number(value.toFixed(1))}h`;
 }
 
 function dayLabel(date: Date): string {
@@ -146,6 +173,13 @@ function dayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
+function dateLabel(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -153,39 +187,116 @@ function initials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function StatCard({
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+function statusForEntry(status: string): ActivityStatus {
+  if (status === "pending") return "Pending";
+  if (status === "rejected") return "Rejected";
+  return "Completed";
+}
+
+function statusClass(status: ActivityStatus): string {
+  if (status === "On site") return "ad-status-ok";
+  if (status === "Pending") return "ad-status-warn";
+  if (status === "Rejected") return "ad-status-danger";
+  return "ad-status-neutral";
+}
+
+function avatarTone(name: string): Tone {
+  let hash = 0;
+  for (let index = 0; index < name.length; index += 1) {
+    hash = (hash * 31 + name.charCodeAt(index)) >>> 0;
+  }
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+function niceScale(maxValue: number): { max: number; ticks: number[] } {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) {
+    return { max: 8, ticks: [0, 2, 4, 6, 8] };
+  }
+  const rawStep = maxValue / 4;
+  const exponent = Math.floor(Math.log10(rawStep));
+  const magnitude = Math.pow(10, exponent);
+  const fraction = rawStep / magnitude;
+  const niceFraction =
+    fraction <= 1
+      ? 1
+      : fraction <= 2
+        ? 2
+        : fraction <= 2.5
+          ? 2.5
+          : fraction <= 5
+            ? 5
+            : 10;
+  const step = niceFraction * magnitude;
+  const tickCount = Math.max(1, Math.ceil(maxValue / step));
+  const ticks = Array.from({ length: tickCount + 1 }, (_, index) =>
+    Math.round(step * index * 10000) / 10000
+  );
+  return { max: ticks[ticks.length - 1], ticks };
+}
+
+function activityDuration(row: Activity, now: number): string {
+  if (row.live) {
+    const start = row.at;
+    const milliseconds = Number.isFinite(start)
+      ? Math.max(0, now - start)
+      : 0;
+    return formatElapsed(milliseconds);
+  }
+  if (typeof row.hours === "number" && Number.isFinite(row.hours)) {
+    return `${formatHours(row.hours)}h`;
+  }
+  return "--";
+}
+
+function KpiCard({
   label,
   value,
-  helper,
   icon,
-  tone,
+  ratio,
+  tickColor,
+  context,
 }: {
   label: string;
-  value: ReactNode;
-  helper: string;
+  value: string | number;
   icon: ReactNode;
-  tone: string;
+  ratio: number;
+  tickColor: string;
+  context: ReactNode;
 }) {
+  const normalized = clamp01(ratio);
+  const filled =
+    normalized > 0
+      ? Math.max(1, Math.round(normalized * TICK_COUNT))
+      : 0;
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums text-foreground">
-            {value}
-          </p>
-        </div>
-        <span
-          className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tone}`}
-          aria-hidden="true"
-        >
+    <section className="ad-kpi">
+      <div className="ad-kpi-head">
+        <span className="ad-kpi-icon" aria-hidden="true">
           {icon}
         </span>
+        <span className="ad-kpi-label">{label}</span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{helper}</p>
-    </Card>
+      <div className="ad-kpi-inner">
+        <p className="ad-kpi-value ad-num">{value}</p>
+        <div className="ad-ticks" aria-hidden="true">
+          {Array.from({ length: TICK_COUNT }, (_, index) => (
+            <span
+              key={index}
+              className="ad-tick"
+              style={
+                index < filled ? { backgroundColor: tickColor } : undefined
+              }
+            />
+          ))}
+        </div>
+        <p className="ad-kpi-context">{context}</p>
+      </div>
+    </section>
   );
 }
 
@@ -193,14 +304,20 @@ export default function AdminDashboard({
   activeClocks,
   history,
   sites,
+  search = "",
+  onViewAll,
 }: {
   activeClocks: Entry[];
   history: Entry[];
   sites: Site[];
+  search?: string;
+  onViewAll?: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [crew, setCrew] = useState<CrewMember[] | null>(null);
   const [crewError, setCrewError] = useState(false);
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
+  const [activeDay, setActiveDay] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,19 +360,35 @@ export default function AdminDashboard({
     const weekStartDate = startOfWeek(nowDate);
     const weekStart = weekStartDate.getTime();
     const weekEnd = addDays(weekStartDate, 7).getTime();
+    const last14Start = addDays(todayStartDate, -13).getTime();
+    const prevWeekStart = addDays(weekStartDate, -7).getTime();
+    const prevWeekEnd = addDays(nowDate, -7).getTime();
 
     let todayHours = 0;
     let weekHours = 0;
     let pendingApprovals = 0;
+    let totalEntriesLast14 = 0;
+    let lastWeekSameDaysHours = 0;
     const byEmployee = new Map<string, number>();
     const bySite = new Map<string, { hours: number; shifts: number }>();
 
     for (const entry of history) {
+      const time = toTime(entry.clockIn);
+      if (Number.isFinite(time)) {
+        if (time >= last14Start && time < todayEnd) totalEntriesLast14 += 1;
+        if (
+          entry.status !== "rejected" &&
+          time >= prevWeekStart &&
+          time < prevWeekEnd
+        ) {
+          lastWeekSameDaysHours += completedHours(entry);
+        }
+      }
+
       if (entry.status === "rejected") continue;
       if (entry.status === "pending") pendingApprovals += 1;
 
       const hours = completedHours(entry);
-      const time = toTime(entry.clockIn);
       if (!Number.isFinite(time)) continue;
 
       if (time >= todayStart && time < todayEnd) todayHours += hours;
@@ -324,22 +457,69 @@ export default function AdminDashboard({
       const start = date.getTime();
       const end = addDays(date, 1).getTime();
       let hours = 0;
+      const siteHours = new Map<string, number>();
 
       for (const entry of history) {
         if (entry.status === "rejected") continue;
         if (isWithin(entry.clockIn, start, end)) {
-          hours += completedHours(entry);
+          const value = completedHours(entry);
+          hours += value;
+          if (value > 0) {
+            const site = entry.site || "Unassigned";
+            siteHours.set(site, (siteHours.get(site) ?? 0) + value);
+          }
         }
       }
 
       for (const entry of activeClocks) {
         if (isWithin(entry.clockIn, start, end)) {
-          hours += elapsedHours(entry, now);
+          const value = elapsedHours(entry, now);
+          hours += value;
+          if (value > 0) {
+            const site = entry.site || "Unassigned";
+            siteHours.set(site, (siteHours.get(site) ?? 0) + value);
+          }
         }
       }
 
-      return { key: dayKey(date), label: dayLabel(date), hours };
+      return {
+        key: dayKey(date),
+        label: dayLabel(date),
+        dateLabel: dateLabel(date),
+        hours,
+        bySite: Array.from(siteHours, ([site, value]) => ({
+          site,
+          hours: value,
+        })),
+        isToday: index === 6,
+      };
     });
+
+    const last7SiteTotals = new Map<string, number>();
+    for (const day of last7) {
+      for (const item of day.bySite) {
+        last7SiteTotals.set(
+          item.site,
+          (last7SiteTotals.get(item.site) ?? 0) + item.hours
+        );
+      }
+    }
+
+    const last7TopSites = Array.from(
+      last7SiteTotals,
+      ([site, hours]) => ({ site, hours })
+    )
+      .filter((row) => row.hours > 0)
+      .sort((a, b) => b.hours - a.hours)
+      .slice(0, 3);
+
+    const onSiteSites = Array.from(onSite, ([site, count]) => ({
+      site,
+      count,
+    })).sort((a, b) => b.count - a.count || a.site.localeCompare(b.site));
+
+    const yesterdayHours =
+      last7.length > 1 ? last7[last7.length - 2].hours : 0;
 
     const activity: Activity[] = [];
     const seenClockIns = new Set<string>();
@@ -355,6 +535,9 @@ export default function AdminDashboard({
         employee: entry.employee,
         site: entry.site || "Unassigned",
         at,
+        status: "On site",
+        hours: null,
+        live: true,
       });
     }
 
@@ -368,6 +551,9 @@ export default function AdminDashboard({
           employee: entry.employee,
           site: entry.site || "Unassigned",
           at,
+          status: statusForEntry(entry.status),
+          hours: completedHours(entry),
+          live: false,
         });
       }
 
@@ -380,6 +566,9 @@ export default function AdminDashboard({
             employee: entry.employee,
             site: entry.clockOutSite || entry.site || "Unassigned",
             at: end,
+            status: statusForEntry(entry.status),
+            hours: completedHours(entry),
+            live: false,
           });
         }
       }
@@ -391,10 +580,16 @@ export default function AdminDashboard({
       todayHours,
       weekHours,
       pendingApprovals,
+      totalEntriesLast14,
+      yesterdayHours,
+      lastWeekSameDaysHours,
       weeklyByEmployee,
       siteBreakdown,
       last7,
+      last7TopSites,
+      onSiteSites,
       activity: activity.slice(0, 12),
+      activityAll: activity,
     };
   }, [activeClocks, history, now]);
 
@@ -407,471 +602,582 @@ export default function AdminDashboard({
     [metrics.weeklyByEmployee]
   );
 
-  const last7Max = useMemo(
-    () => metrics.last7.reduce((max, day) => Math.max(max, day.hours), 0),
-    [metrics.last7]
-  );
-
   const activeSiteCount = useMemo(
     () => sites.filter((site) => site.active).length,
     [sites]
   );
-  const inactiveSiteCount = sites.length - activeSiteCount;
 
-  const crewValue = crewError
-    ? "n/a"
+  const activeCrewCount = crewNames ? crewNames.active.length : 0;
+  const signedInRatio =
+    activeCrewCount > 0 ? activeClocks.length / activeCrewCount : 0;
+  const todayRatio =
+    activeCrewCount > 0 ? metrics.todayHours / (activeCrewCount * 8) : 0;
+  const weekRatio =
+    activeCrewCount > 0 ? metrics.weekHours / (activeCrewCount * 40) : 0;
+  const pendingRatio =
+    metrics.totalEntriesLast14 > 0
+      ? metrics.pendingApprovals / metrics.totalEntriesLast14
+      : 0;
+
+  const signedInContext = crewError
+    ? "Crew list unavailable"
     : crewNames
-      ? `${crewNames.active.length} active / ${crewNames.inactive.length} inactive`
-      : "...";
+      ? `${activeClocks.length} of ${crewNames.active.length} active crew`
+      : `${activeClocks.length} signed in`;
+
+  const todayUp = metrics.todayHours >= metrics.yesterdayHours;
+  const weekUp = metrics.weekHours >= metrics.lastWeekSameDaysHours;
+
+  const chart = useMemo(() => {
+    const topSites = metrics.last7TopSites;
+    const siteColor = new Map<string, string>();
+    topSites.forEach((site, index) => {
+      siteColor.set(site.site, SITE_COLORS[index] ?? OTHER_COLOR);
+    });
+
+    let otherTotal = 0;
+    const days = metrics.last7.map((day) => {
+      const topItems = topSites
+        .map((site) => day.bySite.find((item) => item.site === site.site))
+        .filter(
+          (item): item is { site: string; hours: number } => Boolean(item)
+        );
+      const otherHours = day.bySite
+        .filter((item) => !siteColor.has(item.site))
+        .reduce((sum, item) => sum + item.hours, 0);
+
+      const segments: ChartSegment[] = topItems.map((item) => ({
+        site: item.site,
+        hours: item.hours,
+        color: siteColor.get(item.site) ?? OTHER_COLOR,
+      }));
+      if (otherHours > 0) {
+        otherTotal += otherHours;
+        segments.push({
+          site: "Other",
+          hours: otherHours,
+          color: OTHER_COLOR,
+        });
+      }
+
+      return {
+        key: day.key,
+        label: day.label,
+        dateLabel: day.dateLabel,
+        isToday: day.isToday,
+        total: day.hours,
+        segments,
+      };
+    });
+
+    const legend = topSites.map((site, index) => ({
+      site: site.site,
+      hours: site.hours,
+      color: SITE_COLORS[index] ?? OTHER_COLOR,
+    }));
+    if (otherTotal > 0) {
+      legend.push({ site: "Other", hours: otherTotal, color: OTHER_COLOR });
+    }
+
+    const maxDay = days.reduce((max, day) => Math.max(max, day.total), 0);
+    return { days, legend, scale: niceScale(maxDay) };
+  }, [metrics.last7, metrics.last7TopSites]);
+
+  const term = search.trim().toLowerCase();
+  const matches = (value: string) =>
+    term.length === 0 || value.toLowerCase().includes(term);
+
+  const legendRows = chart.legend.filter((row) => matches(row.site));
+
+  const filteredWeekly = metrics.weeklyByEmployee.filter((row) =>
+    matches(row.name)
+  );
+  const visibleWeekly = filteredWeekly.slice(0, 6);
+  const hiddenWeeklyCount = Math.max(0, filteredWeekly.length - 6);
+
+  const filteredActivity = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return metrics.activityAll.filter((row) => {
+      if (
+        needle.length > 0 &&
+        !row.employee.toLowerCase().includes(needle) &&
+        !row.site.toLowerCase().includes(needle)
+      ) {
+        return false;
+      }
+      if (activityFilter === "all") return true;
+      if (activityFilter === "pending") return row.status === "Pending";
+      return row.kind === activityFilter;
+    });
+  }, [metrics.activityAll, activityFilter, search]);
+
+  const visibleActivity = filteredActivity.slice(0, 8);
+  const onSiteCount = activeClocks.length;
+  const scalePositions = chart.scale.ticks.length - 1;
 
   return (
-    <div className="space-y-4 text-sm text-foreground">
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard
-          label="Signed in now"
-          value={
-            <span
-              className={
-                activeClocks.length > 0 ? "text-emerald-600" : undefined
-              }
-            >
-              {activeClocks.length}
-            </span>
-          }
-          helper="Across all job sites"
-          tone="bg-emerald-50 text-emerald-600"
-          icon={<UserCheck className="size-4" />}
+    <div className="ad-root">
+      <div className="ad-kpi-grid">
+        <KpiCard
+          label="Signed In Now"
+          value={activeClocks.length}
+          icon={<UserCheck />}
+          ratio={signedInRatio}
+          tickColor="var(--status-ok)"
+          context={signedInContext}
         />
-        <StatCard
-          label="Hours today"
+        <KpiCard
+          label="Hours Today"
           value={`${formatHours(metrics.todayHours)}h`}
-          helper="Total logged today"
-          tone="bg-sky-50 text-sky-600"
-          icon={<Clock className="size-4" />}
-        />
-        <StatCard
-          label="Hours this week"
-          value={`${formatHours(metrics.weekHours)}h`}
-          helper="Monday through today"
-          tone="bg-indigo-50 text-indigo-600"
-          icon={<CalendarDays className="size-4" />}
-        />
-        <StatCard
-          label="Pending approvals"
-          value={
-            <span
-              className={
-                metrics.pendingApprovals > 0 ? "text-amber-600" : undefined
-              }
-            >
-              {metrics.pendingApprovals}
-            </span>
+          icon={<Clock />}
+          ratio={todayRatio}
+          tickColor="var(--brand-primary)"
+          context={
+            <>
+              {todayUp ? (
+                <ArrowUpRight className="ad-context-icon" aria-hidden="true" />
+              ) : (
+                <ArrowDownRight
+                  className="ad-context-icon"
+                  aria-hidden="true"
+                />
+              )}
+              <span>
+                vs.{" "}
+                <span className="ad-num">
+                  {formatHours(metrics.yesterdayHours)}h
+                </span>{" "}
+                yesterday
+              </span>
+            </>
           }
-          helper={
+        />
+        <KpiCard
+          label="Hours This Week"
+          value={`${formatHours(metrics.weekHours)}h`}
+          icon={<CalendarDays />}
+          ratio={weekRatio}
+          tickColor="#3B82F6"
+          context={
+            <>
+              {weekUp ? (
+                <ArrowUpRight className="ad-context-icon" aria-hidden="true" />
+              ) : (
+                <ArrowDownRight
+                  className="ad-context-icon"
+                  aria-hidden="true"
+                />
+              )}
+              <span>
+                vs.{" "}
+                <span className="ad-num">
+                  {formatHours(metrics.lastWeekSameDaysHours)}h
+                </span>{" "}
+                same days last week
+              </span>
+            </>
+          }
+        />
+        <KpiCard
+          label="Pending Approvals"
+          value={metrics.pendingApprovals}
+          icon={<AlertCircle />}
+          ratio={pendingRatio}
+          tickColor="var(--status-warn)"
+          context={
             metrics.pendingApprovals > 0 ? "Awaiting review" : "All caught up"
           }
-          tone="bg-amber-50 text-amber-600"
-          icon={<AlertCircle className="size-4" />}
-        />
-        <StatCard
-          label="Active crew"
-          value={
-            crewNames
-              ? crewNames.active.length
-              : crewError
-                ? "n/a"
-                : "--"
-          }
-          helper={
-            crewError
-              ? "Crew list unavailable"
-              : crewNames
-                ? crewValue
-                : "Loading crew"
-          }
-          tone="bg-red-50 text-red-600"
-          icon={<Users className="size-4" />}
         />
       </div>
 
-      <div className="grid gap-4 items-stretch lg:grid-cols-2">
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              Currently signed in
-            </CardTitle>
-            <CardDescription>Live view of open shifts</CardDescription>
-            {activeClocks.length > 0 && (
-              <CardAction>
-                <Badge variant="secondary" className="tabular-nums">
-                  {activeClocks.length}
-                </Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent>
-            {activeClocks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-                <UserCheck
-                  className="size-8 text-muted-foreground/60"
-                  aria-hidden="true"
-                />
-                <p className="text-sm text-muted-foreground">
-                  Nobody is signed in right now.
-                </p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-border">
-                {activeClocks.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <span
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-700"
-                      aria-hidden="true"
-                    >
-                      {initials(entry.employee)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-foreground">
-                        {entry.employee}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {entry.site || "Unassigned"} since{" "}
-                        {formatClockTime(entry.clockIn)}
-                      </p>
-                    </div>
-                    <Badge className="shrink-0 border-emerald-200 bg-emerald-50 tabular-nums text-emerald-700">
-                      {formatElapsed(now - toTime(entry.clockIn))}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+      <div className="ad-split">
+        <section className="ad-card">
+          <div className="ad-card-head">
+            <div className="ad-card-heading">
+              <h2 className="ad-card-title">Last 7 days</h2>
+              <p className="ad-card-subtitle">Crew hours by job site</p>
+            </div>
+            <span className="ad-card-meta ad-num">
+              {activeSiteCount} active sites
+            </span>
+          </div>
 
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              Weekly hours by employee
-            </CardTitle>
-            <CardDescription>
-              Monday through today, active time included
-            </CardDescription>
-            {metrics.weeklyByEmployee.length > 0 && (
-              <CardAction>
-                <Badge variant="secondary" className="tabular-nums">
-                  {metrics.weeklyByEmployee.length}
-                </Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent>
-            {metrics.weeklyByEmployee.length === 0 ? (
-              <p className="py-4 text-muted-foreground">
-                No hours logged this week.
-              </p>
+          <div className="ad-legend" aria-label="Job site legend">
+            {chart.legend.length === 0 ? (
+              <span className="ad-legend-empty">
+                No hours logged in the last 7 days.
+              </span>
+            ) : legendRows.length === 0 ? (
+              <span className="ad-legend-empty">
+                No sites match your search.
+              </span>
             ) : (
-              <div className="space-y-4">
-                {metrics.weeklyByEmployee.map((row) => {
-                  const width =
-                    weeklyMax > 0 ? (row.hours / weeklyMax) * 100 : 0;
-                  const over = row.hours > 40;
+              legendRows.map((row) => (
+                <span key={row.site} className="ad-legend-item">
+                  <span
+                    className="ad-legend-swatch"
+                    style={{ backgroundColor: row.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="ad-legend-name">{row.site}</span>
+                  <span className="ad-legend-hours ad-num">
+                    {formatHours(row.hours)}h
+                  </span>
+                </span>
+              ))
+            )}
+          </div>
+
+          <div className="ad-chart">
+            <div className="ad-chart-y" aria-hidden="true">
+              <div className="ad-chart-y-track">
+                {chart.scale.ticks.map((tick, index) => (
+                  <span
+                    key={tick}
+                    className="ad-chart-y-label ad-num"
+                    style={{
+                      bottom: `${(index / scalePositions) * 100}%`,
+                    }}
+                  >
+                    {formatAxisValue(tick)}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="ad-chart-body">
+              <div className="ad-chart-grid" aria-hidden="true">
+                {chart.scale.ticks.map((tick, index) => (
+                  <span
+                    key={tick}
+                    className="ad-grid-line"
+                    style={{
+                      bottom: `${(index / scalePositions) * 100}%`,
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="ad-chart-days">
+                {chart.days.map((day, index) => {
+                  const segmentCount = day.segments.length;
+                  const minStack =
+                    segmentCount > 0
+                      ? segmentCount * 3 +
+                        Math.max(0, segmentCount - 1) * 2
+                      : 0;
+                  const stackPixels = Math.min(
+                    280,
+                    Math.max(
+                      minStack,
+                      (day.total / chart.scale.max) * 280
+                    )
+                  );
                   return (
-                    <div key={row.name}>
-                      <div className="mb-1.5 flex items-center gap-2">
-                        <span
-                          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600"
-                          aria-hidden="true"
-                        >
-                          {initials(row.name)}
-                        </span>
-                        <span className="truncate font-medium text-foreground">
-                          {row.name}
-                        </span>
-                        {over && (
-                          <Badge className="border-amber-200 bg-amber-50 text-amber-700">
-                            Over 40h
-                          </Badge>
+                    <div key={day.key} className="ad-day">
+                      <div className="ad-day-top">
+                        {day.isToday && (
+                          <span className="ad-today-chip">Today</span>
                         )}
-                        <span
-                          className={`ml-auto shrink-0 tabular-nums ${
-                            over
-                              ? "font-medium text-amber-600"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          {formatHours(row.hours)}h
-                        </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={`h-full rounded-full ${
-                            over ? "bg-amber-500" : "bg-sky-500"
-                          }`}
-                          style={{ width: `${width}%` }}
-                        />
-                      </div>
+                      <button
+                        type="button"
+                        className="ad-day-plot"
+                        aria-label={`${day.label} ${day.dateLabel}: ${formatHours(day.total)} hours`}
+                        onMouseEnter={() => setActiveDay(index)}
+                        onMouseLeave={() =>
+                          setActiveDay((current) =>
+                            current === index ? null : current
+                          )
+                        }
+                        onFocus={() => setActiveDay(index)}
+                        onBlur={() =>
+                          setActiveDay((current) =>
+                            current === index ? null : current
+                          )
+                        }
+                        onClick={() => setActiveDay(index)}
+                      >
+                        {day.total > 0 && segmentCount > 0 && (
+                          <span
+                            className="ad-day-stack"
+                            style={{ height: `${stackPixels}px` }}
+                          >
+                            {day.segments.map((segment) => (
+                              <span
+                                key={segment.site}
+                                className={`ad-stack-seg${
+                                  day.isToday ? " ad-stack-seg-today" : ""
+                                }`}
+                                style={{
+                                  backgroundColor: segment.color,
+                                  flexGrow: segment.hours,
+                                }}
+                              />
+                            ))}
+                          </span>
+                        )}
+                        {activeDay === index && (
+                          <span className="ad-tooltip" role="tooltip">
+                            <span className="ad-tooltip-head">
+                              <span>
+                                {day.label} {day.dateLabel}
+                              </span>
+                              <span className="ad-tooltip-total ad-num">
+                                {formatHours(day.total)}h
+                              </span>
+                            </span>
+                            {day.segments.length > 0 ? (
+                              <span className="ad-tooltip-list">
+                                {day.segments.map((segment) => (
+                                  <span
+                                    key={segment.site}
+                                    className="ad-tooltip-item"
+                                  >
+                                    <span
+                                      className="ad-tooltip-dot"
+                                      style={{
+                                        backgroundColor: segment.color,
+                                      }}
+                                      aria-hidden="true"
+                                    />
+                                    <span className="ad-tooltip-name">
+                                      {segment.site}
+                                    </span>
+                                    <span className="ad-tooltip-hours ad-num">
+                                      {formatHours(segment.hours)}h
+                                    </span>
+                                  </span>
+                                ))}
+                              </span>
+                            ) : (
+                              <span className="ad-tooltip-empty">
+                                No hours logged.
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </button>
+                      <span
+                        className={`ad-day-label${
+                          day.isToday ? " ad-day-label-today" : ""
+                        }`}
+                      >
+                        {day.label}
+                      </span>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+          </div>
+        </section>
+
+        <section className="ad-card">
+          <div className="ad-card-head">
+            <div className="ad-card-heading">
+              <h2 className="ad-card-title">Weekly hours</h2>
+              <p className="ad-card-subtitle">
+                Monday through today, active time included
+              </p>
+            </div>
+          </div>
+
+          <div className="ad-week-headline">
+            <span className="ad-week-total ad-num">
+              {formatHours(metrics.weekHours)}h
+            </span>
+            <span className="ad-week-sub">
+              this week, {metrics.weeklyByEmployee.length} crew
+            </span>
+          </div>
+
+          {metrics.weeklyByEmployee.length === 0 ? (
+            <p className="ad-week-empty">No hours logged this week.</p>
+          ) : filteredWeekly.length === 0 ? (
+            <p className="ad-week-empty">No crew match your search.</p>
+          ) : (
+            <div className="ad-week-list">
+              {visibleWeekly.map((row, index) => {
+                const over = row.hours > 40;
+                const palette = over
+                  ? OVER_COLOR
+                  : WEEK_COLORS[index % WEEK_COLORS.length];
+                const width =
+                  weeklyMax > 0 ? (row.hours / weeklyMax) * 100 : 0;
+                const fillStyle = {
+                  width: `${Math.max(4, width)}%`,
+                  "--ad-bar-color": palette.fill,
+                  "--ad-bar-cap": palette.cap,
+                } as CSSProperties;
+                return (
+                  <div key={row.name} className="ad-week-row">
+                    <div className="ad-week-top">
+                      <span className="ad-week-name">{row.name}</span>
+                      {over && (
+                        <span className="ad-over-note">Over 40h</span>
+                      )}
+                      <span className="ad-week-hours ad-num">
+                        {formatHours(row.hours)}h
+                      </span>
+                    </div>
+                    <div className="ad-week-track" aria-hidden="true">
+                      <div className="ad-week-fill" style={fillStyle}>
+                        <span className="ad-week-cap" />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {hiddenWeeklyCount > 0 && (
+                <p className="ad-week-more">+{hiddenWeeklyCount} more</p>
+              )}
+            </div>
+          )}
+
+          <div
+            className={`ad-callout${
+              onSiteCount > 0 ? " ad-callout-active" : " ad-callout-idle"
+            }`}
+          >
+            <span className="ad-callout-icon" aria-hidden="true">
+              {onSiteCount > 0 ? <MapPin /> : <Users />}
+            </span>
+            <div className="ad-callout-body">
+              {onSiteCount > 0 ? (
+                <>
+                  <p className="ad-callout-title">
+                    {onSiteCount} crew on site now
+                  </p>
+                  <p className="ad-callout-sub">
+                    {metrics.onSiteSites
+                      .map((item) => `${item.site} (${item.count})`)
+                      .join(", ")}
+                  </p>
+                </>
+              ) : (
+                <p className="ad-callout-title">
+                  No one on site right now
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
       </div>
 
-      <div className="grid gap-4 items-stretch lg:grid-cols-2">
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Last 7 days</CardTitle>
-            <CardDescription>Total hours per day</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex h-40 items-end gap-2">
-              {metrics.last7.map((day, index) => {
-                const height =
-                  last7Max > 0 ? (day.hours / last7Max) * 100 : 0;
-                const isToday = index === metrics.last7.length - 1;
+      <section className="ad-card">
+        <div className="ad-card-head ad-activity-head">
+          <div className="ad-card-heading">
+            <h2 className="ad-card-title">Recent activity</h2>
+            <p className="ad-card-subtitle">
+              Latest punches across all job sites
+            </p>
+          </div>
+          <div className="ad-activity-actions">
+            <div className="ad-seg" role="group" aria-label="Filter activity">
+              {ACTIVITY_FILTERS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`ad-seg-btn${
+                    activityFilter === option.value
+                      ? " ad-seg-btn-active"
+                      : ""
+                  }`}
+                  aria-pressed={activityFilter === option.value}
+                  onClick={() => setActivityFilter(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="ad-btn"
+              onClick={() => onViewAll?.()}
+            >
+              View all
+            </button>
+          </div>
+        </div>
+
+        {visibleActivity.length === 0 ? (
+          <div className="ad-empty">
+            <span className="ad-empty-icon" aria-hidden="true">
+              <Clock />
+            </span>
+            <p className="ad-empty-title">
+              {metrics.activityAll.length === 0
+                ? "No recent activity yet"
+                : "No matching activity"}
+            </p>
+            <p className="ad-empty-sub">
+              {metrics.activityAll.length === 0
+                ? "Clock ins and outs will show up here."
+                : "Try another filter or clear the search."}
+            </p>
+          </div>
+        ) : (
+          <div
+            className="ad-activity-table"
+            role="table"
+            aria-label="Recent activity"
+          >
+            <div className="ad-activity-head-row" role="row">
+              <span role="columnheader">Employee</span>
+              <span role="columnheader">Duration</span>
+              <span role="columnheader">Job site</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader" className="ad-align-right">
+                When
+              </span>
+            </div>
+            <div role="rowgroup">
+              {visibleActivity.map((row) => {
+                const tone = avatarTone(row.employee);
                 return (
-                  <div
-                    key={day.key}
-                    className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                  >
-                    <span className="text-[10px] tabular-nums text-muted-foreground">
-                      {formatHours(day.hours)}
-                    </span>
-                    <div className="flex h-28 w-full items-end">
-                      {day.hours > 0 ? (
-                        <div
-                          className={`w-full rounded-t ${
-                            isToday ? "bg-red-600" : "bg-red-600/80"
-                          }`}
-                          style={{ height: `${Math.max(height, 3)}%` }}
-                        />
-                      ) : (
-                        <div className="h-1 w-full rounded bg-muted" />
-                      )}
+                  <div key={row.key} className="ad-activity-row" role="row">
+                    <div className="ad-act-employee" role="cell">
+                      <span
+                        className="ad-avatar"
+                        style={{
+                          backgroundColor: tone.bg,
+                          color: tone.fg,
+                        }}
+                        aria-hidden="true"
+                      >
+                        {initials(row.employee)}
+                      </span>
+                      <span className="ad-act-name">{row.employee}</span>
                     </div>
-                    <span
-                      className={`text-[10px] ${
-                        isToday
-                          ? "font-semibold text-red-600"
-                          : "font-medium text-muted-foreground"
-                      }`}
-                    >
-                      {day.label}
-                    </span>
+                    <div className="ad-act-duration ad-num" role="cell">
+                      {activityDuration(row, now)}
+                    </div>
+                    <div className="ad-act-site" role="cell">
+                      <MapPin aria-hidden="true" />
+                      <span className="ad-act-site-name">{row.site}</span>
+                    </div>
+                    <div className="ad-act-status" role="cell">
+                      <span
+                        className={`ad-status-pill ${statusClass(
+                          row.status
+                        )}`}
+                      >
+                        <span
+                          className="ad-status-dot"
+                          aria-hidden="true"
+                        />
+                        {row.status}
+                      </span>
+                    </div>
+                    <div className="ad-act-time ad-num" role="cell">
+                      {formatTimestamp(row.at)}
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              Job site breakdown
-            </CardTitle>
-            <CardDescription>
-              {activeSiteCount} active / {inactiveSiteCount} inactive sites
-            </CardDescription>
-            {metrics.siteBreakdown.length > 0 && (
-              <CardAction>
-                <Badge variant="secondary" className="tabular-nums">
-                  {metrics.siteBreakdown.length}
-                </Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent>
-            {metrics.siteBreakdown.length === 0 ? (
-              <p className="py-4 text-muted-foreground">
-                No site hours logged this week.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Site</TableHead>
-                    <TableHead className="text-right">Hours</TableHead>
-                    <TableHead className="text-right">Shifts</TableHead>
-                    <TableHead className="text-right">On site</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {metrics.siteBreakdown.map((row) => (
-                    <TableRow key={row.site}>
-                      <TableCell className="max-w-[12rem] truncate font-medium">
-                        {row.site}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatHours(row.hours)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {row.shifts}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {row.onSite > 0 ? (
-                          <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                            {row.onSite}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground">0</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 items-stretch lg:grid-cols-2">
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              Recent activity
-            </CardTitle>
-            <CardDescription>Clock in and clock out events</CardDescription>
-            {metrics.activity.length > 0 && (
-              <CardAction>
-                <Badge variant="secondary" className="tabular-nums">
-                  {metrics.activity.length}
-                </Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent>
-            {metrics.activity.length === 0 ? (
-              <p className="py-4 text-muted-foreground">No recent activity.</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Activity</TableHead>
-                    <TableHead>Employee</TableHead>
-                    <TableHead>Site</TableHead>
-                    <TableHead className="text-right">When</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {metrics.activity.map((event) => (
-                    <TableRow key={event.key}>
-                      <TableCell>
-                        <Badge
-                          className={
-                            event.kind === "in"
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : "border-slate-200 bg-slate-50 text-slate-600"
-                          }
-                        >
-                          {event.kind === "in" ? "Signed in" : "Signed out"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="max-w-[9rem] truncate font-medium">
-                        {event.employee}
-                      </TableCell>
-                      <TableCell className="max-w-[9rem] truncate text-muted-foreground">
-                        {event.site}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground">
-                        {formatRelative(event.at, now)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="h-full">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Crew</CardTitle>
-            <CardDescription>
-              {crewError
-                ? "Crew list unavailable."
-                : crewNames
-                  ? `${crewNames.active.length} active, ${crewNames.inactive.length} inactive`
-                  : "Loading crew."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {crewNames ? (
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div>
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Active
-                    </p>
-                    <Badge variant="secondary" className="tabular-nums">
-                      {crewNames.active.length}
-                    </Badge>
-                  </div>
-                  {crewNames.active.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">None</p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {crewNames.active.map((name) => (
-                        <li key={name} className="flex items-center gap-2">
-                          <span
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-[10px] font-semibold text-red-700"
-                            aria-hidden="true"
-                          >
-                            {initials(name)}
-                          </span>
-                          <span className="truncate font-medium text-foreground">
-                            {name}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div>
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Inactive
-                    </p>
-                    <Badge variant="secondary" className="tabular-nums">
-                      {crewNames.inactive.length}
-                    </Badge>
-                  </div>
-                  {crewNames.inactive.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">None</p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {crewNames.inactive.map((name) => (
-                        <li key={name} className="flex items-center gap-2">
-                          <span
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground"
-                            aria-hidden="true"
-                          >
-                            {initials(name)}
-                          </span>
-                          <span className="truncate font-medium text-muted-foreground">
-                            {name}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <p className="py-4 text-muted-foreground">
-                {crewError ? "Crew list unavailable." : "Loading crew."}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
